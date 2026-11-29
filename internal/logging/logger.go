@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/security"
+	"github.com/RamSuryaCH/rsch-cli/internal/security"
 )
 
 func getCaller() string {

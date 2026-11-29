@@ -12,8 +12,8 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/opencode-ai/opencode/internal/logging"
-	"github.com/opencode-ai/opencode/internal/network"
+	"github.com/RamSuryaCH/rsch-cli/internal/logging"
+	"github.com/RamSuryaCH/rsch-cli/internal/network"
 	"github.com/spf13/viper"
 )
 

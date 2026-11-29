@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/db"
-	"github.com/opencode-ai/opencode/internal/engineering"
-	"github.com/opencode-ai/opencode/internal/events"
+	"github.com/RamSuryaCH/rsch-cli/internal/db"
+	"github.com/RamSuryaCH/rsch-cli/internal/engineering"
+	"github.com/RamSuryaCH/rsch-cli/internal/events"
 )
 
 func TestRequestBoundaryRejectsCrossOriginMutation(t *testing.T) {

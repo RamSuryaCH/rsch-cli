@@ -3,15 +3,15 @@ package agent
 import (
 	"context"
 
-	"github.com/opencode-ai/opencode/internal/events"
-	"github.com/opencode-ai/opencode/internal/execution"
-	"github.com/opencode-ai/opencode/internal/history"
-	"github.com/opencode-ai/opencode/internal/llm/tools"
-	"github.com/opencode-ai/opencode/internal/lsp"
-	"github.com/opencode-ai/opencode/internal/message"
-	"github.com/opencode-ai/opencode/internal/orchestration"
-	"github.com/opencode-ai/opencode/internal/permission"
-	"github.com/opencode-ai/opencode/internal/session"
+	"github.com/RamSuryaCH/rsch-cli/internal/events"
+	"github.com/RamSuryaCH/rsch-cli/internal/execution"
+	"github.com/RamSuryaCH/rsch-cli/internal/history"
+	"github.com/RamSuryaCH/rsch-cli/internal/llm/tools"
+	"github.com/RamSuryaCH/rsch-cli/internal/lsp"
+	"github.com/RamSuryaCH/rsch-cli/internal/message"
+	"github.com/RamSuryaCH/rsch-cli/internal/orchestration"
+	"github.com/RamSuryaCH/rsch-cli/internal/permission"
+	"github.com/RamSuryaCH/rsch-cli/internal/session"
 )
 
 func CoderAgentTools(

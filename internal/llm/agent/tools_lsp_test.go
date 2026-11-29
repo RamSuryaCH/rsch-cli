@@ -3,8 +3,8 @@ package agent
 import (
 	"testing"
 
-	"github.com/opencode-ai/opencode/internal/llm/tools"
-	"github.com/opencode-ai/opencode/internal/lsp"
+	"github.com/RamSuryaCH/rsch-cli/internal/llm/tools"
+	"github.com/RamSuryaCH/rsch-cli/internal/lsp"
 )
 
 func TestCoderReadOnlyToolsAlwaysIncludeDiagnostics(t *testing.T) {

@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/execution"
-	"github.com/opencode-ai/opencode/internal/format"
-	"github.com/opencode-ai/opencode/internal/llm/agent"
-	"github.com/opencode-ai/opencode/internal/permission"
+	"github.com/RamSuryaCH/rsch-cli/internal/execution"
+	"github.com/RamSuryaCH/rsch-cli/internal/format"
+	"github.com/RamSuryaCH/rsch-cli/internal/llm/agent"
+	"github.com/RamSuryaCH/rsch-cli/internal/permission"
 	"github.com/spf13/cobra"
 )
 

@@ -3,8 +3,8 @@ package app
 import (
 	"testing"
 
-	"github.com/opencode-ai/opencode/internal/config"
-	"github.com/opencode-ai/opencode/internal/execution"
+	"github.com/RamSuryaCH/rsch-cli/internal/config"
+	"github.com/RamSuryaCH/rsch-cli/internal/execution"
 )
 
 func TestConfiguredExecutionPolicyPreservesExplicitExecutablePaths(t *testing.T) {

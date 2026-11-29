@@ -11,8 +11,8 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/opencode-ai/opencode/internal/config"
-	"github.com/opencode-ai/opencode/internal/logging"
+	"github.com/RamSuryaCH/rsch-cli/internal/config"
+	"github.com/RamSuryaCH/rsch-cli/internal/logging"
 )
 
 const maxLSPMessageBytes = 64 << 20

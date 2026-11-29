@@ -11,10 +11,10 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/opencode-ai/opencode/internal/config"
-	"github.com/opencode-ai/opencode/internal/fileutil"
-	"github.com/opencode-ai/opencode/internal/logging"
-	"github.com/opencode-ai/opencode/internal/process"
+	"github.com/RamSuryaCH/rsch-cli/internal/config"
+	"github.com/RamSuryaCH/rsch-cli/internal/fileutil"
+	"github.com/RamSuryaCH/rsch-cli/internal/logging"
+	"github.com/RamSuryaCH/rsch-cli/internal/process"
 )
 
 const (

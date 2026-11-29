@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/opencode-ai/opencode/internal/memory"
+	"github.com/RamSuryaCH/rsch-cli/internal/memory"
 	"github.com/spf13/cobra"
 )
 

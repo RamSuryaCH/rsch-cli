@@ -10,8 +10,8 @@ import (
 	"github.com/Azure/azure-sdk-for-go/sdk/azidentity"
 	"github.com/openai/openai-go"
 	"github.com/openai/openai-go/azure"
-	"github.com/opencode-ai/opencode/internal/llm/tools"
-	"github.com/opencode-ai/opencode/internal/message"
+	"github.com/RamSuryaCH/rsch-cli/internal/llm/tools"
+	"github.com/RamSuryaCH/rsch-cli/internal/message"
 )
 
 type azureAuthMode string

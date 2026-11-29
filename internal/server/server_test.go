@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/db"
-	"github.com/opencode-ai/opencode/internal/engineering"
-	"github.com/opencode-ai/opencode/internal/events"
-	"github.com/opencode-ai/opencode/internal/orchestration"
-	"github.com/opencode-ai/opencode/internal/session"
+	"github.com/RamSuryaCH/rsch-cli/internal/db"
+	"github.com/RamSuryaCH/rsch-cli/internal/engineering"
+	"github.com/RamSuryaCH/rsch-cli/internal/events"
+	"github.com/RamSuryaCH/rsch-cli/internal/orchestration"
+	"github.com/RamSuryaCH/rsch-cli/internal/session"
 )
 
 func newServerRequest(method, target string, body io.Reader) *http.Request {

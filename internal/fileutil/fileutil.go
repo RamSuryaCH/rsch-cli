@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/bmatcuk/doublestar/v4"
-	"github.com/opencode-ai/opencode/internal/logging"
-	"github.com/opencode-ai/opencode/internal/process"
+	"github.com/RamSuryaCH/rsch-cli/internal/logging"
+	"github.com/RamSuryaCH/rsch-cli/internal/process"
 )
 
 var (

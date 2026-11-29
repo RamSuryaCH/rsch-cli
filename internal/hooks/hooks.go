@@ -13,10 +13,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/events"
-	"github.com/opencode-ai/opencode/internal/logging"
-	"github.com/opencode-ai/opencode/internal/project"
-	"github.com/opencode-ai/opencode/internal/security"
+	"github.com/RamSuryaCH/rsch-cli/internal/events"
+	"github.com/RamSuryaCH/rsch-cli/internal/logging"
+	"github.com/RamSuryaCH/rsch-cli/internal/project"
+	"github.com/RamSuryaCH/rsch-cli/internal/security"
 )
 
 var (

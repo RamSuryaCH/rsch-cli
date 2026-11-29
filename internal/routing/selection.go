@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/llm/models"
-	"github.com/opencode-ai/opencode/internal/risk"
+	"github.com/RamSuryaCH/rsch-cli/internal/llm/models"
+	"github.com/RamSuryaCH/rsch-cli/internal/risk"
 )
 
 // TaskClass is the capability profile required by a model request.

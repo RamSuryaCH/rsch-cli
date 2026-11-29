@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/config"
-	"github.com/opencode-ai/opencode/internal/events"
-	"github.com/opencode-ai/opencode/internal/execution"
-	"github.com/opencode-ai/opencode/internal/notification"
+	"github.com/RamSuryaCH/rsch-cli/internal/config"
+	"github.com/RamSuryaCH/rsch-cli/internal/events"
+	"github.com/RamSuryaCH/rsch-cli/internal/execution"
+	"github.com/RamSuryaCH/rsch-cli/internal/notification"
 )
 
 type governedTool struct {

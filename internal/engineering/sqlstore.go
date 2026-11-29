@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/security"
+	"github.com/RamSuryaCH/rsch-cli/internal/security"
 )
 
 // SQLStore persists workflow state in the application's SQLite database. It

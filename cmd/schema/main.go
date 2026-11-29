@@ -6,8 +6,8 @@ import (
 	"os"
 	"sort"
 
-	"github.com/opencode-ai/opencode/internal/config"
-	"github.com/opencode-ai/opencode/internal/llm/models"
+	"github.com/RamSuryaCH/rsch-cli/internal/config"
+	"github.com/RamSuryaCH/rsch-cli/internal/llm/models"
 )
 
 // JSONSchemaType represents a JSON Schema type

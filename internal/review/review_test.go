@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/opencode-ai/opencode/internal/process"
+	"github.com/RamSuryaCH/rsch-cli/internal/process"
 )
 
 func TestReportDefaultsToEmptyFindings(t *testing.T) {

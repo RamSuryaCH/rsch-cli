@@ -9,9 +9,9 @@ import (
 
 	md "github.com/JohannesKaufmann/html-to-markdown"
 	"github.com/PuerkitoBio/goquery"
-	"github.com/opencode-ai/opencode/internal/config"
-	"github.com/opencode-ai/opencode/internal/network"
-	"github.com/opencode-ai/opencode/internal/permission"
+	"github.com/RamSuryaCH/rsch-cli/internal/config"
+	"github.com/RamSuryaCH/rsch-cli/internal/network"
+	"github.com/RamSuryaCH/rsch-cli/internal/permission"
 )
 
 type FetchParams struct {

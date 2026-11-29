@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/opencode-ai/opencode/internal/customagent"
-	"github.com/opencode-ai/opencode/internal/project"
-	"github.com/opencode-ai/opencode/internal/risk"
-	"github.com/opencode-ai/opencode/internal/routing"
-	"github.com/opencode-ai/opencode/internal/security"
+	"github.com/RamSuryaCH/rsch-cli/internal/customagent"
+	"github.com/RamSuryaCH/rsch-cli/internal/project"
+	"github.com/RamSuryaCH/rsch-cli/internal/risk"
+	"github.com/RamSuryaCH/rsch-cli/internal/routing"
+	"github.com/RamSuryaCH/rsch-cli/internal/security"
 	"github.com/spf13/cobra"
 )
 

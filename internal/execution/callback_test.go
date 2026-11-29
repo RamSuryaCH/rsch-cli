@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/opencode-ai/opencode/internal/events"
+	"github.com/RamSuryaCH/rsch-cli/internal/events"
 )
 
 func TestExecuteCallbackUsesPolicyAndEvidence(t *testing.T) {

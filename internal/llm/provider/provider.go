@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/opencode-ai/opencode/internal/llm/models"
-	"github.com/opencode-ai/opencode/internal/llm/tools"
-	"github.com/opencode-ai/opencode/internal/message"
+	"github.com/RamSuryaCH/rsch-cli/internal/llm/models"
+	"github.com/RamSuryaCH/rsch-cli/internal/llm/tools"
+	"github.com/RamSuryaCH/rsch-cli/internal/message"
 )
 
 type EventType string

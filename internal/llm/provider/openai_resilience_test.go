@@ -13,7 +13,7 @@ import (
 
 	"github.com/openai/openai-go"
 	"github.com/openai/openai-go/option"
-	"github.com/opencode-ai/opencode/internal/llm/models"
+	"github.com/RamSuryaCH/rsch-cli/internal/llm/models"
 )
 
 type observedOpenAIStream struct {

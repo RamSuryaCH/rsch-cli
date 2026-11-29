@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/db"
+	"github.com/RamSuryaCH/rsch-cli/internal/db"
 )
 
 func TestDeleteRemovesSessionDescendantsAndTheirData(t *testing.T) {

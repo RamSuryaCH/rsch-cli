@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/browser"
-	"github.com/opencode-ai/opencode/internal/process"
-	"github.com/opencode-ai/opencode/internal/verification"
+	"github.com/RamSuryaCH/rsch-cli/internal/browser"
+	"github.com/RamSuryaCH/rsch-cli/internal/process"
+	"github.com/RamSuryaCH/rsch-cli/internal/verification"
 	"github.com/spf13/cobra"
 )
 

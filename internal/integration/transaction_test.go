@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/opencode-ai/opencode/internal/diff"
+	"github.com/RamSuryaCH/rsch-cli/internal/diff"
 )
 
 func TestPatchTransactionRollsBackRealFilesystemAfterPartialFailure(t *testing.T) {

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/process"
+	"github.com/RamSuryaCH/rsch-cli/internal/process"
 )
 
 func TestSearchFilesWithRegexKeepsNewestMatchesBounded(t *testing.T) {

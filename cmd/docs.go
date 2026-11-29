@@ -7,8 +7,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/opencode-ai/opencode/internal/audit"
-	documentation "github.com/opencode-ai/opencode/internal/documentation"
+	"github.com/RamSuryaCH/rsch-cli/internal/audit"
+	documentation "github.com/RamSuryaCH/rsch-cli/internal/documentation"
 	"github.com/spf13/cobra"
 )
 

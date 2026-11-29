@@ -6,9 +6,9 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/opencode-ai/opencode/internal/logging"
-	"github.com/opencode-ai/opencode/internal/pubsub"
-	"github.com/opencode-ai/opencode/internal/tui/styles"
+	"github.com/RamSuryaCH/rsch-cli/internal/logging"
+	"github.com/RamSuryaCH/rsch-cli/internal/pubsub"
+	"github.com/RamSuryaCH/rsch-cli/internal/tui/styles"
 )
 
 func selectedLogFromCommand(t *testing.T, cmd tea.Cmd) logging.LogMessage {

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/opencode-ai/opencode/internal/logging"
+	"github.com/RamSuryaCH/rsch-cli/internal/logging"
 	"github.com/spf13/viper"
 )
 

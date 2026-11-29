@@ -8,7 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/opencode-ai/opencode/internal/session"
+	"github.com/RamSuryaCH/rsch-cli/internal/session"
 )
 
 func TestSessionDialogSanitizesTitles(t *testing.T) {

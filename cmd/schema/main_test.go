@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/opencode-ai/opencode/internal/config"
+	"github.com/RamSuryaCH/rsch-cli/internal/config"
 )
 
 func schemaProperties(t *testing.T, value map[string]any) map[string]any {

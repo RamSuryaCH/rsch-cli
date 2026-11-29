@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/opencode-ai/opencode/internal/process"
+	"github.com/RamSuryaCH/rsch-cli/internal/process"
 )
 
 func TestSafeExperimentIDs(t *testing.T) {

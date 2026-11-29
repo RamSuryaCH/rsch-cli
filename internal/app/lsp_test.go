@@ -5,8 +5,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/opencode-ai/opencode/internal/config"
-	"github.com/opencode-ai/opencode/internal/sandbox"
+	"github.com/RamSuryaCH/rsch-cli/internal/config"
+	"github.com/RamSuryaCH/rsch-cli/internal/sandbox"
 )
 
 func TestLSPClientStartOptionsRejectsUntrustedWorkspace(t *testing.T) {

@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/openai/openai-go"
-	"github.com/opencode-ai/opencode/internal/llm/models"
+	"github.com/RamSuryaCH/rsch-cli/internal/llm/models"
 )
 
 func TestCopilotRefreshCancellationReachesTokenExchange(t *testing.T) {

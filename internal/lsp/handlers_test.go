@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/opencode-ai/opencode/internal/lsp/protocol"
+	"github.com/RamSuryaCH/rsch-cli/internal/lsp/protocol"
 )
 
 func TestFileWatchRegistrationsAreClientScoped(t *testing.T) {

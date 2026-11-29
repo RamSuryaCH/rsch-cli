@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/llm/models"
-	toolsPkg "github.com/opencode-ai/opencode/internal/llm/tools"
-	"github.com/opencode-ai/opencode/internal/message"
+	"github.com/RamSuryaCH/rsch-cli/internal/llm/models"
+	toolsPkg "github.com/RamSuryaCH/rsch-cli/internal/llm/tools"
+	"github.com/RamSuryaCH/rsch-cli/internal/message"
 	"google.golang.org/genai"
 )
 

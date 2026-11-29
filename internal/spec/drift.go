@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/security"
+	"github.com/RamSuryaCH/rsch-cli/internal/security"
 )
 
 const traceabilityFile = "traceability.json"

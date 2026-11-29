@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/opencode-ai/opencode/internal/lsp/protocol"
+	"github.com/RamSuryaCH/rsch-cli/internal/lsp/protocol"
 )
 
 func TestWorkspaceEditPathsAreUniqueAndSorted(t *testing.T) {

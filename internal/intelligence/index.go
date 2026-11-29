@@ -25,10 +25,10 @@ import (
 	"time"
 
 	"github.com/bmatcuk/doublestar/v4"
-	"github.com/opencode-ai/opencode/internal/memory"
-	"github.com/opencode-ai/opencode/internal/process"
-	"github.com/opencode-ai/opencode/internal/research"
-	"github.com/opencode-ai/opencode/internal/steering"
+	"github.com/RamSuryaCH/rsch-cli/internal/memory"
+	"github.com/RamSuryaCH/rsch-cli/internal/process"
+	"github.com/RamSuryaCH/rsch-cli/internal/research"
+	"github.com/RamSuryaCH/rsch-cli/internal/steering"
 )
 
 type File struct {

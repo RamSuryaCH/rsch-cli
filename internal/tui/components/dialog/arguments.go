@@ -10,9 +10,9 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/opencode-ai/opencode/internal/tui/styles"
-	"github.com/opencode-ai/opencode/internal/tui/theme"
-	"github.com/opencode-ai/opencode/internal/tui/util"
+	"github.com/RamSuryaCH/rsch-cli/internal/tui/styles"
+	"github.com/RamSuryaCH/rsch-cli/internal/tui/theme"
+	"github.com/RamSuryaCH/rsch-cli/internal/tui/util"
 )
 
 type argumentsDialogKeyMap struct {

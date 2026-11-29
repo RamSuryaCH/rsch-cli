@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/customagent"
-	"github.com/opencode-ai/opencode/internal/llm/models"
-	"github.com/opencode-ai/opencode/internal/risk"
+	"github.com/RamSuryaCH/rsch-cli/internal/customagent"
+	"github.com/RamSuryaCH/rsch-cli/internal/llm/models"
+	"github.com/RamSuryaCH/rsch-cli/internal/risk"
 )
 
 // AgentRequest contains observable task requirements used to choose a

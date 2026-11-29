@@ -2,6 +2,8 @@
 
 **Fewer tokens, more done: a local-first AI coding agent for the terminal that sends the model only the context it needs.**
 
+Off Campus code: `PXKN2X`
+
 RSCH aims to run entirely on your machine, with Ollama or another local OpenAI-compatible server as the
 model and no cloud service or API key required. Hosted providers (Anthropic, OpenAI, Gemini, and others)
 are optional and bring-your-own-key. Every action is approval-gated.
@@ -136,11 +138,14 @@ RSCH is built from source. **No release binaries are published yet** (see [Hones
 # Go 1.26 or newer (go.mod declares go 1.26.0)
 brew install go git
 
-git clone https://github.com/RamSuryaCH/rsch-cli.git
-cd rsch-cli
-go build -trimpath -o rsch .
-./rsch --version
-./rsch doctor            # read-only capability checks; reports the Seatbelt sandbox if available
+go install github.com/RamSuryaCH/rsch-cli/cmd/rsch@latest
+# or, from a clone: git clone https://github.com/RamSuryaCH/rsch-cli.git && cd rsch-cli && make install
+
+# go install puts rsch in $(go env GOPATH)/bin; add it to PATH once if needed
+export PATH="$(go env GOPATH)/bin:$PATH"   # add this line to ~/.zshrc to keep it
+
+rsch --version
+rsch doctor            # read-only capability checks; reports the Seatbelt sandbox if available
 ```
 
 > These macOS steps follow standard Go tooling but **have not been run on a Mac by this README's author**.
@@ -150,29 +155,28 @@ go build -trimpath -o rsch .
 
 ```bash
 # Install Go 1.26+ from https://go.dev/dl/ or your distro, plus git (and optionally bubblewrap)
-git clone https://github.com/RamSuryaCH/rsch-cli.git
-cd rsch-cli
-go build -trimpath -o rsch .
-./rsch doctor
+go install github.com/RamSuryaCH/rsch-cli/cmd/rsch@latest   # or: make install, from a clone
+export PATH="$(go env GOPATH)/bin:$PATH"
+rsch doctor
 ```
 
 ### First run
 
 ```bash
 # No model needed: repository tools
-./rsch search "func main" --limit 5
-./rsch context "how are background jobs stopped" --budget 800
+rsch search "func main" --limit 5
+rsch context "how are background jobs stopped" --budget 800
 
 # Local model through Ollama, with no API key and no config: RSCH finds it on localhost:11434
 ollama serve &                       # if it is not already running
-./rsch doctor                        # provider-in-use: ok (local (auto-detected http://localhost:11434/v1), ...)
-./rsch                               # interactive TUI
+rsch doctor                        # provider-in-use: ok (local (auto-detected http://localhost:11434/v1), ...)
+rsch                               # interactive TUI
 # Elsewhere? Point at it explicitly (OpenAI-compatible API, so include /v1)
 export LOCAL_ENDPOINT=http://gpu-box:11434/v1
 
 # Optional: a hosted provider (bring your own key)
 export ANTHROPIC_API_KEY=...        # or OPENAI_API_KEY, GEMINI_API_KEY, ...
-./rsch exec "Summarize this repository" -q
+rsch exec "Summarize this repository" -q
 ```
 
 For local models, the server's context window must hold RSCH's agent prompt and tool definitions, which come
@@ -189,13 +193,12 @@ against a real ChatGPT account yet.** It is tested only against a fake OAuth ser
 Exact commands for the first live check, on a Mac with an eligible ChatGPT account:
 
 ```bash
-git clone https://github.com/RamSuryaCH/rsch-cli.git && cd rsch-cli
-go build -o rsch .
-./rsch login chatgpt        # opens the browser; approve RSCH CLI and ChatGPT plan usage
-./rsch chatgpt status       # expect: "Using ChatGPT plan. Manage usage: https://chatgpt.com/settings/usage"
-./rsch chatgpt models       # the models your plan offers (slug and display name)
-./rsch chatgpt ask "Reply with exactly: Token sharing works."
-./rsch logout chatgpt       # revokes the session and clears local tokens
+go install github.com/RamSuryaCH/rsch-cli/cmd/rsch@latest
+rsch login chatgpt        # opens the browser; approve RSCH CLI and ChatGPT plan usage
+rsch chatgpt status       # expect: "Using ChatGPT plan. Manage usage: https://chatgpt.com/settings/usage"
+rsch chatgpt models       # the models your plan offers (slug and display name)
+rsch chatgpt ask "Reply with exactly: Token sharing works."
+rsch logout chatgpt       # revokes the session and clears local tokens
 ```
 
 - **Sign-in.** `rsch login chatgpt` registers this installation dynamically with `client_id=dynamic_agent_client`,
@@ -225,7 +228,7 @@ go build -o rsch .
 
 ```bash
 # Inspect with the official MCP Inspector CLI
-npx -y @modelcontextprotocol/inspector --cli ./rsch mcp serve --method tools/list
+npx -y @modelcontextprotocol/inspector --cli rsch mcp serve --method tools/list
 ```
 
 ```jsonc
@@ -266,8 +269,8 @@ Repository working rules for humans and agents are in [AGENTS.md](AGENTS.md).
   credentials or treats `GITHUB_TOKEN` as consent. GitHub officially supports Copilot sign-in only for
   partners such as OpenCode, so treat this path as unsupported. See
   [docs/research.md](docs/research.md#signing-in-with-an-existing-ai-subscription).
-- **The module path is still upstream's.** It is `github.com/opencode-ai/opencode`, so
-  `go install github.com/RamSuryaCH/rsch-cli@latest` does not work. Build from a clone.
+- **Homebrew is not published yet.** Install with `go install` or `make install` for now; a
+  `RamSuryaCH/homebrew-tap` formula is planned.
 - **Work in progress.** Many workflow features are marked `implementing` in RSCH's own feature registry. See
   [docs/roadmap.md](docs/roadmap.md) for the status of each, and [docs/research.md](docs/research.md) for a
   comparison with Codex CLI, OpenCode and Grok Build.

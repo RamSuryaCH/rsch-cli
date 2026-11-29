@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/opencode-ai/opencode/internal/process"
+	"github.com/RamSuryaCH/rsch-cli/internal/process"
 )
 
 func TestSupportedTargetValidation(t *testing.T) {
@@ -117,7 +117,7 @@ func writeRuntimeProbeFixture(t *testing.T, useInjectedVersion bool) string {
 	if err := os.MkdirAll(versionDirectory, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module github.com/opencode-ai/opencode\n\ngo 1.26.0\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module github.com/RamSuryaCH/rsch-cli\n\ngo 1.26.0\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(versionDirectory, "version.go"), []byte("package version\n\nvar Version = \"dev\"\n"), 0o600); err != nil {
@@ -125,7 +125,7 @@ func writeRuntimeProbeFixture(t *testing.T, useInjectedVersion bool) string {
 	}
 	mainSource := "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n)\n\nfunc main() {\n\tif len(os.Args) == 2 && os.Args[1] == \"--version\" { fmt.Println(\"unknown\") }\n}\n"
 	if useInjectedVersion {
-		mainSource = "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n\t\"github.com/opencode-ai/opencode/internal/version\"\n)\n\nfunc main() {\n\tif len(os.Args) == 2 && os.Args[1] == \"--version\" { fmt.Println(version.Version) }\n}\n"
+		mainSource = "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n\t\"github.com/RamSuryaCH/rsch-cli/internal/version\"\n)\n\nfunc main() {\n\tif len(os.Args) == 2 && os.Args[1] == \"--version\" { fmt.Println(version.Version) }\n}\n"
 	}
 	if err := os.WriteFile(filepath.Join(root, "main.go"), []byte(mainSource), 0o600); err != nil {
 		t.Fatal(err)

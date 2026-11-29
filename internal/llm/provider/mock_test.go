@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/opencode-ai/opencode/internal/llm/models"
+	"github.com/RamSuryaCH/rsch-cli/internal/llm/models"
 )
 
 func TestMockProviderIsDeterministicAndCancellable(t *testing.T) {

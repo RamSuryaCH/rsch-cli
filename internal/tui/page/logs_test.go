@@ -5,7 +5,7 @@ import (
 
 	"github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/opencode-ai/opencode/internal/tui/layout"
+	"github.com/RamSuryaCH/rsch-cli/internal/tui/layout"
 )
 
 type recordingLogPane struct {

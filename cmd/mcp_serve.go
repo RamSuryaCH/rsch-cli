@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/mark3labs/mcp-go/server"
-	"github.com/opencode-ai/opencode/internal/mcpserver"
+	"github.com/RamSuryaCH/rsch-cli/internal/mcpserver"
 	"github.com/spf13/cobra"
 )
 

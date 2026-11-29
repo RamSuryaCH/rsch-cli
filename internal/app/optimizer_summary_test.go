@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/opencode-ai/opencode/internal/optimizer"
+	"github.com/RamSuryaCH/rsch-cli/internal/optimizer"
 )
 
 func TestOptimizerSummaryReportsBeforeAndAfter(t *testing.T) {

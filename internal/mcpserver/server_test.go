@@ -11,7 +11,7 @@ import (
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
-	"github.com/opencode-ai/opencode/internal/intelligence"
+	"github.com/RamSuryaCH/rsch-cli/internal/intelligence"
 )
 
 const sentinelToken = "zephyrtokensentinel"

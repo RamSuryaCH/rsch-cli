@@ -6,8 +6,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/opencode-ai/opencode/internal/intelligence"
-	"github.com/opencode-ai/opencode/internal/security"
+	"github.com/RamSuryaCH/rsch-cli/internal/intelligence"
+	"github.com/RamSuryaCH/rsch-cli/internal/security"
 	"github.com/spf13/cobra"
 )
 

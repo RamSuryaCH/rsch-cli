@@ -6,7 +6,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/opencode-ai/opencode/internal/process"
+	"github.com/RamSuryaCH/rsch-cli/internal/process"
 )
 
 type Status struct {

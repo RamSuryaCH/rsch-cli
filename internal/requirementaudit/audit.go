@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/feature"
+	"github.com/RamSuryaCH/rsch-cli/internal/feature"
 )
 
 type Section struct {

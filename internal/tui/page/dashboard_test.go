@@ -9,12 +9,12 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	appmodel "github.com/opencode-ai/opencode/internal/app"
-	"github.com/opencode-ai/opencode/internal/engineering"
-	"github.com/opencode-ai/opencode/internal/gitsafety"
-	"github.com/opencode-ai/opencode/internal/memory"
-	"github.com/opencode-ai/opencode/internal/research"
-	"github.com/opencode-ai/opencode/internal/session"
+	appmodel "github.com/RamSuryaCH/rsch-cli/internal/app"
+	"github.com/RamSuryaCH/rsch-cli/internal/engineering"
+	"github.com/RamSuryaCH/rsch-cli/internal/gitsafety"
+	"github.com/RamSuryaCH/rsch-cli/internal/memory"
+	"github.com/RamSuryaCH/rsch-cli/internal/research"
+	"github.com/RamSuryaCH/rsch-cli/internal/session"
 )
 
 func TestDashboardRefreshLifecycleKeepsOneCadence(t *testing.T) {

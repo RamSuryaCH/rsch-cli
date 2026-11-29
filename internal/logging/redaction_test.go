@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/opencode-ai/opencode/internal/pubsub"
+	"github.com/RamSuryaCH/rsch-cli/internal/pubsub"
 )
 
 func TestRedactAttrProtectsEncodedLogSinks(t *testing.T) {

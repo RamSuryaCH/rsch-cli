@@ -6,7 +6,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/opencode-ai/opencode/internal/trust"
+	"github.com/RamSuryaCH/rsch-cli/internal/trust"
 )
 
 const (

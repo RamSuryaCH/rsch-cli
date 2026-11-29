@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"strings"
 
-	"github.com/opencode-ai/opencode/internal/security"
+	"github.com/RamSuryaCH/rsch-cli/internal/security"
 )
 
 // RedactAttr is a slog.HandlerOptions.ReplaceAttr hook. Applying redaction

@@ -4,8 +4,8 @@ import (
 	"context"
 	"os"
 
-	"github.com/opencode-ai/opencode/internal/llm/tools"
-	"github.com/opencode-ai/opencode/internal/message"
+	"github.com/RamSuryaCH/rsch-cli/internal/llm/tools"
+	"github.com/RamSuryaCH/rsch-cli/internal/message"
 )
 
 // mockClient is deterministic and local. It is intended for tests, offline

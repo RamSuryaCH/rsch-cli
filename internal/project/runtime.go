@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/sandbox"
+	"github.com/RamSuryaCH/rsch-cli/internal/sandbox"
 )
 
 var (

@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/notification"
-	"github.com/opencode-ai/opencode/internal/process"
+	"github.com/RamSuryaCH/rsch-cli/internal/notification"
+	"github.com/RamSuryaCH/rsch-cli/internal/process"
 )
 
 func writeJobScript(t *testing.T, body string) string {

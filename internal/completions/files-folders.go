@@ -7,10 +7,10 @@ import (
 	"path/filepath"
 
 	"github.com/lithammer/fuzzysearch/fuzzy"
-	"github.com/opencode-ai/opencode/internal/fileutil"
-	"github.com/opencode-ai/opencode/internal/logging"
-	"github.com/opencode-ai/opencode/internal/process"
-	"github.com/opencode-ai/opencode/internal/tui/components/dialog"
+	"github.com/RamSuryaCH/rsch-cli/internal/fileutil"
+	"github.com/RamSuryaCH/rsch-cli/internal/logging"
+	"github.com/RamSuryaCH/rsch-cli/internal/process"
+	"github.com/RamSuryaCH/rsch-cli/internal/tui/components/dialog"
 )
 
 type filesAndFoldersContextGroup struct {

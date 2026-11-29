@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/opencode-ai/opencode/internal/performance"
+	"github.com/RamSuryaCH/rsch-cli/internal/performance"
 )
 
 type budgetCaller struct{}

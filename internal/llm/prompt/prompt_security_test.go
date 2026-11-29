@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/opencode-ai/opencode/internal/config"
-	"github.com/opencode-ai/opencode/internal/llm/models"
-	"github.com/opencode-ai/opencode/internal/trust"
+	"github.com/RamSuryaCH/rsch-cli/internal/config"
+	"github.com/RamSuryaCH/rsch-cli/internal/llm/models"
+	"github.com/RamSuryaCH/rsch-cli/internal/trust"
 )
 
 func TestWrapProjectContextLabelsContentAsUntrustedData(t *testing.T) {

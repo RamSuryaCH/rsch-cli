@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/project"
+	"github.com/RamSuryaCH/rsch-cli/internal/project"
 )
 
 type Entry struct {

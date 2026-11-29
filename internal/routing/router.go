@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/performance"
+	"github.com/RamSuryaCH/rsch-cli/internal/performance"
 )
 
 type Candidate struct {

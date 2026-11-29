@@ -1,4 +1,4 @@
-module github.com/opencode-ai/opencode
+module github.com/RamSuryaCH/rsch-cli
 
 go 1.26.0
 

@@ -13,10 +13,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/opencode-ai/opencode/internal/db"
-	"github.com/opencode-ai/opencode/internal/feature"
-	"github.com/opencode-ai/opencode/internal/process"
-	"github.com/opencode-ai/opencode/internal/security"
+	"github.com/RamSuryaCH/rsch-cli/internal/db"
+	"github.com/RamSuryaCH/rsch-cli/internal/feature"
+	"github.com/RamSuryaCH/rsch-cli/internal/process"
+	"github.com/RamSuryaCH/rsch-cli/internal/security"
 )
 
 const RepositoryQualityEvaluation = "repository-quality"

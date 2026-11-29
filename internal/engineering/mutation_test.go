@@ -13,8 +13,8 @@ import (
 	"testing"
 
 	"github.com/ncruces/go-sqlite3/driver"
-	"github.com/opencode-ai/opencode/internal/db"
-	"github.com/opencode-ai/opencode/internal/events"
+	"github.com/RamSuryaCH/rsch-cli/internal/db"
+	"github.com/RamSuryaCH/rsch-cli/internal/events"
 )
 
 func mutationSQLStore(t *testing.T) (*SQLStore, *sql.DB, string) {

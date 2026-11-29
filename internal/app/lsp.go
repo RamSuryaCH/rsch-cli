@@ -7,13 +7,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/config"
-	"github.com/opencode-ai/opencode/internal/logging"
-	"github.com/opencode-ai/opencode/internal/lsp"
-	"github.com/opencode-ai/opencode/internal/lsp/protocol"
-	"github.com/opencode-ai/opencode/internal/lsp/watcher"
-	"github.com/opencode-ai/opencode/internal/permission"
-	"github.com/opencode-ai/opencode/internal/sandbox"
+	"github.com/RamSuryaCH/rsch-cli/internal/config"
+	"github.com/RamSuryaCH/rsch-cli/internal/logging"
+	"github.com/RamSuryaCH/rsch-cli/internal/lsp"
+	"github.com/RamSuryaCH/rsch-cli/internal/lsp/protocol"
+	"github.com/RamSuryaCH/rsch-cli/internal/lsp/watcher"
+	"github.com/RamSuryaCH/rsch-cli/internal/permission"
+	"github.com/RamSuryaCH/rsch-cli/internal/sandbox"
 )
 
 var (

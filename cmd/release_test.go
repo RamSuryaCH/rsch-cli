@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	rschevidence "github.com/opencode-ai/opencode/internal/evidence"
-	"github.com/opencode-ai/opencode/internal/release"
+	rschevidence "github.com/RamSuryaCH/rsch-cli/internal/evidence"
+	"github.com/RamSuryaCH/rsch-cli/internal/release"
 	"github.com/spf13/cobra"
 )
 

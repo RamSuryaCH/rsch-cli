@@ -14,7 +14,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/opencode-ai/opencode/internal/project"
+	"github.com/RamSuryaCH/rsch-cli/internal/project"
 )
 
 const APIVersion = "v1"

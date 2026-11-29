@@ -3,7 +3,7 @@ package cmd
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/opencode-ai/opencode/internal/review"
+	"github.com/RamSuryaCH/rsch-cli/internal/review"
 	"github.com/spf13/cobra"
 	"os"
 )

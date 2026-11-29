@@ -1,8 +1,8 @@
 package main
 
 import (
-	"github.com/opencode-ai/opencode/cmd"
-	"github.com/opencode-ai/opencode/internal/logging"
+	"github.com/RamSuryaCH/rsch-cli/cmd"
+	"github.com/RamSuryaCH/rsch-cli/internal/logging"
 )
 
 func main() {

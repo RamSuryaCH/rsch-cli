@@ -10,14 +10,14 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/opencode-ai/opencode/internal/background"
-	"github.com/opencode-ai/opencode/internal/config"
-	"github.com/opencode-ai/opencode/internal/db"
-	"github.com/opencode-ai/opencode/internal/events"
-	"github.com/opencode-ai/opencode/internal/feature"
-	"github.com/opencode-ai/opencode/internal/process"
-	"github.com/opencode-ai/opencode/internal/project"
-	"github.com/opencode-ai/opencode/internal/sandbox"
+	"github.com/RamSuryaCH/rsch-cli/internal/background"
+	"github.com/RamSuryaCH/rsch-cli/internal/config"
+	"github.com/RamSuryaCH/rsch-cli/internal/db"
+	"github.com/RamSuryaCH/rsch-cli/internal/events"
+	"github.com/RamSuryaCH/rsch-cli/internal/feature"
+	"github.com/RamSuryaCH/rsch-cli/internal/process"
+	"github.com/RamSuryaCH/rsch-cli/internal/project"
+	"github.com/RamSuryaCH/rsch-cli/internal/sandbox"
 	"github.com/spf13/cobra"
 )
 

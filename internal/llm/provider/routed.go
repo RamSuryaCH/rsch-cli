@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/opencode-ai/opencode/internal/llm/models"
-	"github.com/opencode-ai/opencode/internal/llm/tools"
-	"github.com/opencode-ai/opencode/internal/message"
-	"github.com/opencode-ai/opencode/internal/routing"
+	"github.com/RamSuryaCH/rsch-cli/internal/llm/models"
+	"github.com/RamSuryaCH/rsch-cli/internal/llm/tools"
+	"github.com/RamSuryaCH/rsch-cli/internal/message"
+	"github.com/RamSuryaCH/rsch-cli/internal/routing"
 )
 
 // RoutedProvider chooses a task-class-appropriate candidate for each request,

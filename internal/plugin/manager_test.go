@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/opencode-ai/opencode/internal/project"
+	"github.com/RamSuryaCH/rsch-cli/internal/project"
 )
 
 type testRunner struct{ called bool }

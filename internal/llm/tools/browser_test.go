@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/permission"
+	"github.com/RamSuryaCH/rsch-cli/internal/permission"
 )
 
 type blockedBrowserPermission struct {

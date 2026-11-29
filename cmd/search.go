@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/opencode-ai/opencode/internal/intelligence"
+	"github.com/RamSuryaCH/rsch-cli/internal/intelligence"
 	"github.com/spf13/cobra"
 )
 

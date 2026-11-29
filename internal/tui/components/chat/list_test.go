@@ -7,9 +7,9 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/opencode-ai/opencode/internal/message"
-	"github.com/opencode-ai/opencode/internal/pubsub"
-	"github.com/opencode-ai/opencode/internal/session"
+	"github.com/RamSuryaCH/rsch-cli/internal/message"
+	"github.com/RamSuryaCH/rsch-cli/internal/pubsub"
+	"github.com/RamSuryaCH/rsch-cli/internal/session"
 )
 
 func transcriptFixture(count int) []message.Message {

@@ -3,10 +3,10 @@ package routing
 import (
 	"testing"
 
-	"github.com/opencode-ai/opencode/internal/customagent"
-	"github.com/opencode-ai/opencode/internal/llm/models"
-	"github.com/opencode-ai/opencode/internal/project"
-	"github.com/opencode-ai/opencode/internal/risk"
+	"github.com/RamSuryaCH/rsch-cli/internal/customagent"
+	"github.com/RamSuryaCH/rsch-cli/internal/llm/models"
+	"github.com/RamSuryaCH/rsch-cli/internal/project"
+	"github.com/RamSuryaCH/rsch-cli/internal/risk"
 )
 
 func TestClassifyHonorsSecurityAndVisionSignals(t *testing.T) {

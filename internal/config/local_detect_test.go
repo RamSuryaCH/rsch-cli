@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/opencode-ai/opencode/internal/llm/models"
+	"github.com/RamSuryaCH/rsch-cli/internal/llm/models"
 )
 
 // fakeOllama serves an OpenAI-compatible model list the way Ollama does,

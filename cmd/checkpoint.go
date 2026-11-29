@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/opencode-ai/opencode/internal/checkpoint"
-	"github.com/opencode-ai/opencode/internal/experiment"
+	"github.com/RamSuryaCH/rsch-cli/internal/checkpoint"
+	"github.com/RamSuryaCH/rsch-cli/internal/experiment"
 	"github.com/spf13/cobra"
 )
 

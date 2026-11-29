@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/opencode-ai/opencode/internal/intelligence"
-	"github.com/opencode-ai/opencode/internal/visual"
+	"github.com/RamSuryaCH/rsch-cli/internal/intelligence"
+	"github.com/RamSuryaCH/rsch-cli/internal/visual"
 	"github.com/spf13/cobra"
 )
 

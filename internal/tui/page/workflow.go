@@ -9,12 +9,12 @@ import (
 	"github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
-	appmodel "github.com/opencode-ai/opencode/internal/app"
-	"github.com/opencode-ai/opencode/internal/engineering"
-	"github.com/opencode-ai/opencode/internal/orchestration"
-	"github.com/opencode-ai/opencode/internal/session"
-	"github.com/opencode-ai/opencode/internal/tui/layout"
-	"github.com/opencode-ai/opencode/internal/tui/styles"
+	appmodel "github.com/RamSuryaCH/rsch-cli/internal/app"
+	"github.com/RamSuryaCH/rsch-cli/internal/engineering"
+	"github.com/RamSuryaCH/rsch-cli/internal/orchestration"
+	"github.com/RamSuryaCH/rsch-cli/internal/session"
+	"github.com/RamSuryaCH/rsch-cli/internal/tui/layout"
+	"github.com/RamSuryaCH/rsch-cli/internal/tui/styles"
 )
 
 var WorkflowPage PageID = "workflow"

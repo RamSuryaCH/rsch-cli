@@ -11,10 +11,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/config"
-	"github.com/opencode-ai/opencode/internal/engineering"
-	"github.com/opencode-ai/opencode/internal/execution"
-	"github.com/opencode-ai/opencode/internal/orchestration"
+	"github.com/RamSuryaCH/rsch-cli/internal/config"
+	"github.com/RamSuryaCH/rsch-cli/internal/engineering"
+	"github.com/RamSuryaCH/rsch-cli/internal/execution"
+	"github.com/RamSuryaCH/rsch-cli/internal/orchestration"
 )
 
 const planFile = "tasks.json"

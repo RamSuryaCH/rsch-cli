@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/chatgpt"
+	"github.com/RamSuryaCH/rsch-cli/internal/chatgpt"
 )
 
 func useChatGPTStore(t *testing.T) chatgpt.Store {

@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/opencode-ai/opencode/internal/project"
+	"github.com/RamSuryaCH/rsch-cli/internal/project"
 )
 
 func TestCustomAgentLifecycle(t *testing.T) {

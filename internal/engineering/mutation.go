@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/opencode-ai/opencode/internal/events"
+	"github.com/RamSuryaCH/rsch-cli/internal/events"
 )
 
 // TaskMutation receives an isolated snapshot of one goal's tasks and returns

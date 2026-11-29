@@ -13,8 +13,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/opencode-ai/opencode/internal/process"
-	"github.com/opencode-ai/opencode/internal/security"
+	"github.com/RamSuryaCH/rsch-cli/internal/process"
+	"github.com/RamSuryaCH/rsch-cli/internal/security"
 )
 
 type Report struct {

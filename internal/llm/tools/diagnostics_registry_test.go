@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/opencode-ai/opencode/internal/lsp"
+	"github.com/RamSuryaCH/rsch-cli/internal/lsp"
 )
 
 func TestDiagnosticsToolSeesClientsAddedAfterAssembly(t *testing.T) {

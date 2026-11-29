@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/opencode-ai/opencode/internal/dependencies"
+	"github.com/RamSuryaCH/rsch-cli/internal/dependencies"
 	"github.com/spf13/cobra"
 )
 

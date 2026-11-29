@@ -8,10 +8,10 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	appmodel "github.com/opencode-ai/opencode/internal/app"
-	"github.com/opencode-ai/opencode/internal/engineering"
-	"github.com/opencode-ai/opencode/internal/orchestration"
-	"github.com/opencode-ai/opencode/internal/session"
+	appmodel "github.com/RamSuryaCH/rsch-cli/internal/app"
+	"github.com/RamSuryaCH/rsch-cli/internal/engineering"
+	"github.com/RamSuryaCH/rsch-cli/internal/orchestration"
+	"github.com/RamSuryaCH/rsch-cli/internal/session"
 )
 
 func TestWorkflowRefreshLifecycleKeepsOneCadence(t *testing.T) {

@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/opencode-ai/opencode/internal/research"
+	"github.com/RamSuryaCH/rsch-cli/internal/research"
 	"github.com/spf13/cobra"
 )
 

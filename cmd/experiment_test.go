@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/experiment"
+	"github.com/RamSuryaCH/rsch-cli/internal/experiment"
 	"github.com/spf13/cobra"
 )
 

@@ -32,7 +32,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/opencode-ai/opencode/internal/message"
+	"github.com/RamSuryaCH/rsch-cli/internal/message"
 )
 
 // DisableEnv turns the optimizer off when set to off, 0, false or no.

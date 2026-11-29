@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/engineering"
+	"github.com/RamSuryaCH/rsch-cli/internal/engineering"
 )
 
 func TestSchedulerRetriesWithOneBasedAttempts(t *testing.T) {

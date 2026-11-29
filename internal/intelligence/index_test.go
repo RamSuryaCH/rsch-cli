@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/opencode-ai/opencode/internal/memory"
+	"github.com/RamSuryaCH/rsch-cli/internal/memory"
 )
 
 func TestBuildPersistsAndReusesIndexCache(t *testing.T) {

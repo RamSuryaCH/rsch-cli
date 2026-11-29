@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/permission"
-	"github.com/opencode-ai/opencode/internal/process"
-	"github.com/opencode-ai/opencode/internal/sandbox"
+	"github.com/RamSuryaCH/rsch-cli/internal/permission"
+	"github.com/RamSuryaCH/rsch-cli/internal/process"
+	"github.com/RamSuryaCH/rsch-cli/internal/sandbox"
 )
 
 type bashPermissionStub struct {

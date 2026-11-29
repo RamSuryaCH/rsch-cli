@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/fsnotify/fsnotify"
-	"github.com/opencode-ai/opencode/internal/lsp/protocol"
+	"github.com/RamSuryaCH/rsch-cli/internal/lsp/protocol"
 )
 
 func TestWatchWorkspaceReturnsWhenWatcherCreationFails(t *testing.T) {

@@ -8,7 +8,7 @@ import (
 	"github.com/charmbracelet/glamour/ansi"
 	"github.com/charmbracelet/lipgloss"
 	xansi "github.com/charmbracelet/x/ansi"
-	"github.com/opencode-ai/opencode/internal/tui/theme"
+	"github.com/RamSuryaCH/rsch-cli/internal/tui/theme"
 )
 
 const defaultMargin = 1

@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/go-logfmt/logfmt"
-	"github.com/opencode-ai/opencode/internal/pubsub"
-	"github.com/opencode-ai/opencode/internal/security"
+	"github.com/RamSuryaCH/rsch-cli/internal/pubsub"
+	"github.com/RamSuryaCH/rsch-cli/internal/security"
 )
 
 const (

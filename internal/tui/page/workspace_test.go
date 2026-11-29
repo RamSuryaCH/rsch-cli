@@ -8,9 +8,9 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
-	appmodel "github.com/opencode-ai/opencode/internal/app"
-	"github.com/opencode-ai/opencode/internal/llm/models"
-	"github.com/opencode-ai/opencode/internal/session"
+	appmodel "github.com/RamSuryaCH/rsch-cli/internal/app"
+	"github.com/RamSuryaCH/rsch-cli/internal/llm/models"
+	"github.com/RamSuryaCH/rsch-cli/internal/session"
 )
 
 func TestWorkspaceHeaderResponsive(t *testing.T) {

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/opencode-ai/opencode/internal/history"
-	"github.com/opencode-ai/opencode/internal/permission"
+	"github.com/RamSuryaCH/rsch-cli/internal/history"
+	"github.com/RamSuryaCH/rsch-cli/internal/permission"
 )
 
 type boundaryHistoryStub struct {

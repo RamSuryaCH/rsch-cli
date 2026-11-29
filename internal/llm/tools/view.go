@@ -10,11 +10,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/opencode-ai/opencode/internal/config"
-	"github.com/opencode-ai/opencode/internal/logging"
-	"github.com/opencode-ai/opencode/internal/lsp"
-	"github.com/opencode-ai/opencode/internal/security"
-	"github.com/opencode-ai/opencode/internal/visual"
+	"github.com/RamSuryaCH/rsch-cli/internal/config"
+	"github.com/RamSuryaCH/rsch-cli/internal/logging"
+	"github.com/RamSuryaCH/rsch-cli/internal/lsp"
+	"github.com/RamSuryaCH/rsch-cli/internal/security"
+	"github.com/RamSuryaCH/rsch-cli/internal/visual"
 )
 
 type ViewParams struct {

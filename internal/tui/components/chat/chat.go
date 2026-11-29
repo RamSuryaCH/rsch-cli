@@ -6,12 +6,12 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/opencode-ai/opencode/internal/config"
-	"github.com/opencode-ai/opencode/internal/message"
-	"github.com/opencode-ai/opencode/internal/session"
-	"github.com/opencode-ai/opencode/internal/tui/styles"
-	"github.com/opencode-ai/opencode/internal/tui/theme"
-	"github.com/opencode-ai/opencode/internal/version"
+	"github.com/RamSuryaCH/rsch-cli/internal/config"
+	"github.com/RamSuryaCH/rsch-cli/internal/message"
+	"github.com/RamSuryaCH/rsch-cli/internal/session"
+	"github.com/RamSuryaCH/rsch-cli/internal/tui/styles"
+	"github.com/RamSuryaCH/rsch-cli/internal/tui/theme"
+	"github.com/RamSuryaCH/rsch-cli/internal/version"
 )
 
 type SendMsg struct {
@@ -120,7 +120,7 @@ func logo(width int) string {
 }
 
 func repo(width int) string {
-	repo := "github.com/opencode-ai/opencode (RSCH upstream base)"
+	repo := "github.com/RamSuryaCH/rsch-cli (RSCH upstream base)"
 	t := theme.CurrentTheme()
 
 	return styles.BaseStyle().

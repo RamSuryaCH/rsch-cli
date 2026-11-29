@@ -12,7 +12,7 @@ import (
 
 	"github.com/ncruces/go-sqlite3"
 	"github.com/ncruces/go-sqlite3/driver"
-	"github.com/opencode-ai/opencode/internal/db"
+	"github.com/RamSuryaCH/rsch-cli/internal/db"
 )
 
 func TestTaskStateMachineSupportsPauseAndRetry(t *testing.T) {

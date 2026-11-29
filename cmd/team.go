@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/opencode-ai/opencode/internal/config"
+	"github.com/RamSuryaCH/rsch-cli/internal/config"
 	"github.com/spf13/cobra"
 )
 

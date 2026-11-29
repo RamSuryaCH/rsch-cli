@@ -6,7 +6,7 @@ import (
 	"io"
 	"path/filepath"
 
-	"github.com/opencode-ai/opencode/internal/llm/prompt"
+	"github.com/RamSuryaCH/rsch-cli/internal/llm/prompt"
 	"github.com/spf13/cobra"
 )
 

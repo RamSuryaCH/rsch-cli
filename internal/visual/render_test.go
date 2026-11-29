@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/opencode-ai/opencode/internal/intelligence"
+	"github.com/RamSuryaCH/rsch-cli/internal/intelligence"
 )
 
 func TestArchitectureGroupsPreservesRealOtherModules(t *testing.T) {

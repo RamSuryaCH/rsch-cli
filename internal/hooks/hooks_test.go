@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/events"
-	"github.com/opencode-ai/opencode/internal/project"
+	"github.com/RamSuryaCH/rsch-cli/internal/events"
+	"github.com/RamSuryaCH/rsch-cli/internal/project"
 )
 
 type hookFixtureRunner struct{}

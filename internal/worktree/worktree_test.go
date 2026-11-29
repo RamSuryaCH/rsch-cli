@@ -8,7 +8,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/opencode-ai/opencode/internal/process"
+	"github.com/RamSuryaCH/rsch-cli/internal/process"
 )
 
 func TestParseUntrackedPreservesNamesAndSkipsRenameSources(t *testing.T) {

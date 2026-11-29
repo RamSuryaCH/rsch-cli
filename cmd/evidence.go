@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	rschevidence "github.com/opencode-ai/opencode/internal/evidence"
+	rschevidence "github.com/RamSuryaCH/rsch-cli/internal/evidence"
 	"github.com/spf13/cobra"
 )
 

@@ -7,8 +7,8 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/opencode-ai/opencode/internal/engineering"
-	"github.com/opencode-ai/opencode/internal/intelligence"
+	"github.com/RamSuryaCH/rsch-cli/internal/engineering"
+	"github.com/RamSuryaCH/rsch-cli/internal/intelligence"
 )
 
 type Question struct {

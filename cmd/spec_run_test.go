@@ -10,7 +10,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/opencode-ai/opencode/internal/spec"
+	"github.com/RamSuryaCH/rsch-cli/internal/spec"
 	"github.com/spf13/cobra"
 )
 

@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/opencode-ai/opencode/internal/engineering"
+	"github.com/RamSuryaCH/rsch-cli/internal/engineering"
 )
 
 type AgentStatus string

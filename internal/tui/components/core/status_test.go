@@ -8,10 +8,10 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/opencode-ai/opencode/internal/lsp"
-	"github.com/opencode-ai/opencode/internal/session"
-	"github.com/opencode-ai/opencode/internal/tui/styles"
-	"github.com/opencode-ai/opencode/internal/tui/util"
+	"github.com/RamSuryaCH/rsch-cli/internal/lsp"
+	"github.com/RamSuryaCH/rsch-cli/internal/session"
+	"github.com/RamSuryaCH/rsch-cli/internal/tui/styles"
+	"github.com/RamSuryaCH/rsch-cli/internal/tui/util"
 )
 
 func TestStaleTimerDoesNotClearNewerStatus(t *testing.T) {

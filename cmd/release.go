@@ -6,7 +6,7 @@ import (
 	"os"
 	"runtime"
 
-	"github.com/opencode-ai/opencode/internal/release"
+	"github.com/RamSuryaCH/rsch-cli/internal/release"
 	"github.com/spf13/cobra"
 )
 

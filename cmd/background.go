@@ -7,9 +7,9 @@ import (
 	"os"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/background"
-	"github.com/opencode-ai/opencode/internal/config"
-	"github.com/opencode-ai/opencode/internal/notification"
+	"github.com/RamSuryaCH/rsch-cli/internal/background"
+	"github.com/RamSuryaCH/rsch-cli/internal/config"
+	"github.com/RamSuryaCH/rsch-cli/internal/notification"
 	"github.com/spf13/cobra"
 )
 

@@ -14,7 +14,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/opencode-ai/opencode/internal/intelligence"
+	"github.com/RamSuryaCH/rsch-cli/internal/intelligence"
 )
 
 const (

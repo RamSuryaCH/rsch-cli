@@ -9,8 +9,8 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/db"
-	"github.com/opencode-ai/opencode/internal/performance"
+	"github.com/RamSuryaCH/rsch-cli/internal/db"
+	"github.com/RamSuryaCH/rsch-cli/internal/performance"
 	"github.com/spf13/cobra"
 )
 

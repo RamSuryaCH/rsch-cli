@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/opencode-ai/opencode/internal/process"
+	"github.com/RamSuryaCH/rsch-cli/internal/process"
 )
 
 func TestFileCompletionProcessHelper(t *testing.T) {

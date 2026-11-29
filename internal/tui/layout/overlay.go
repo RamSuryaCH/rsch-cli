@@ -6,9 +6,9 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	chAnsi "github.com/charmbracelet/x/ansi"
 	"github.com/muesli/termenv"
-	"github.com/opencode-ai/opencode/internal/tui/styles"
-	"github.com/opencode-ai/opencode/internal/tui/theme"
-	"github.com/opencode-ai/opencode/internal/tui/util"
+	"github.com/RamSuryaCH/rsch-cli/internal/tui/styles"
+	"github.com/RamSuryaCH/rsch-cli/internal/tui/theme"
+	"github.com/RamSuryaCH/rsch-cli/internal/tui/util"
 )
 
 // Most of this code is borrowed from

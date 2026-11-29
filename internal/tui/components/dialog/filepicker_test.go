@@ -11,7 +11,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/opencode-ai/opencode/internal/config"
+	"github.com/RamSuryaCH/rsch-cli/internal/config"
 )
 
 func emptyFilepickerForTest(path string) *filepickerCmp {

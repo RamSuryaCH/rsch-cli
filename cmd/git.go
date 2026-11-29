@@ -6,12 +6,12 @@ import (
 	"os"
 	"strings"
 
-	"github.com/opencode-ai/opencode/internal/explain"
-	"github.com/opencode-ai/opencode/internal/gitcommit"
-	"github.com/opencode-ai/opencode/internal/gitsafety"
-	"github.com/opencode-ai/opencode/internal/process"
-	"github.com/opencode-ai/opencode/internal/review"
-	"github.com/opencode-ai/opencode/internal/worktree"
+	"github.com/RamSuryaCH/rsch-cli/internal/explain"
+	"github.com/RamSuryaCH/rsch-cli/internal/gitcommit"
+	"github.com/RamSuryaCH/rsch-cli/internal/gitsafety"
+	"github.com/RamSuryaCH/rsch-cli/internal/process"
+	"github.com/RamSuryaCH/rsch-cli/internal/review"
+	"github.com/RamSuryaCH/rsch-cli/internal/worktree"
 	"github.com/spf13/cobra"
 )
 

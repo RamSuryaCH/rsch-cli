@@ -11,7 +11,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/opencode-ai/opencode/internal/process"
+	"github.com/RamSuryaCH/rsch-cli/internal/process"
 )
 
 func inspectDisk(root string) DiskReport {

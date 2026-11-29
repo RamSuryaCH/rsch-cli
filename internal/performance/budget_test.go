@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	_ "github.com/ncruces/go-sqlite3/embed"
-	"github.com/opencode-ai/opencode/internal/notification"
+	"github.com/RamSuryaCH/rsch-cli/internal/notification"
 )
 
 func TestLoadProjectBudgetIsExplicitAndValidated(t *testing.T) {

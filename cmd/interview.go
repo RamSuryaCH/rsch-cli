@@ -4,7 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
-	"github.com/opencode-ai/opencode/internal/interview"
+	"github.com/RamSuryaCH/rsch-cli/internal/interview"
 	"github.com/spf13/cobra"
 	"os"
 	"strings"

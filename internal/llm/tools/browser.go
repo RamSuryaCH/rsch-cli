@@ -9,10 +9,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/opencode-ai/opencode/internal/browser"
-	"github.com/opencode-ai/opencode/internal/config"
-	"github.com/opencode-ai/opencode/internal/permission"
-	"github.com/opencode-ai/opencode/internal/visual"
+	"github.com/RamSuryaCH/rsch-cli/internal/browser"
+	"github.com/RamSuryaCH/rsch-cli/internal/config"
+	"github.com/RamSuryaCH/rsch-cli/internal/permission"
+	"github.com/RamSuryaCH/rsch-cli/internal/visual"
 )
 
 const BrowserToolName = "browser"

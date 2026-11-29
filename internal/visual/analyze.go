@@ -18,7 +18,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/opencode-ai/opencode/internal/intelligence"
+	"github.com/RamSuryaCH/rsch-cli/internal/intelligence"
 )
 
 // A small compressed file may describe an enormous decoded image. Check the

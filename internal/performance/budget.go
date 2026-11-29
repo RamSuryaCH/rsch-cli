@@ -17,8 +17,8 @@ import (
 
 	sqlite3 "github.com/ncruces/go-sqlite3"
 	sqliteDriver "github.com/ncruces/go-sqlite3/driver"
-	"github.com/opencode-ai/opencode/internal/notification"
-	"github.com/opencode-ai/opencode/internal/process"
+	"github.com/RamSuryaCH/rsch-cli/internal/notification"
+	"github.com/RamSuryaCH/rsch-cli/internal/process"
 )
 
 var ErrBudgetExceeded = errors.New("performance budget exceeded")

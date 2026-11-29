@@ -11,7 +11,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/opencode-ai/opencode/internal/evidence"
+	"github.com/RamSuryaCH/rsch-cli/internal/evidence"
 )
 
 type Dimension struct {

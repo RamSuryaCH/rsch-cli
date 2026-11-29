@@ -3,8 +3,8 @@ package cmd
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/opencode-ai/opencode/internal/requirementaudit"
-	"github.com/opencode-ai/opencode/internal/spec"
+	"github.com/RamSuryaCH/rsch-cli/internal/requirementaudit"
+	"github.com/RamSuryaCH/rsch-cli/internal/spec"
 	"github.com/spf13/cobra"
 	"os"
 	"path/filepath"

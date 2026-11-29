@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/opencode-ai/opencode/internal/evidence"
+	"github.com/RamSuryaCH/rsch-cli/internal/evidence"
 )
 
 func TestBuildDoesNotTreatUnavailableDimensionsAsPassing(t *testing.T) {

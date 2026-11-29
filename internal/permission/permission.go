@@ -10,10 +10,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/opencode-ai/opencode/internal/config"
-	"github.com/opencode-ai/opencode/internal/events"
-	"github.com/opencode-ai/opencode/internal/execution"
-	"github.com/opencode-ai/opencode/internal/pubsub"
+	"github.com/RamSuryaCH/rsch-cli/internal/config"
+	"github.com/RamSuryaCH/rsch-cli/internal/events"
+	"github.com/RamSuryaCH/rsch-cli/internal/execution"
+	"github.com/RamSuryaCH/rsch-cli/internal/pubsub"
 )
 
 var ErrorPermissionDenied = errors.New("permission denied")

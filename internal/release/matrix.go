@@ -12,13 +12,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/opencode-ai/opencode/internal/process"
-	"github.com/opencode-ai/opencode/internal/sandbox"
+	"github.com/RamSuryaCH/rsch-cli/internal/process"
+	"github.com/RamSuryaCH/rsch-cli/internal/sandbox"
 )
 
 const (
 	runtimeProbeVersion = "rsch-release-runtime-probe"
-	runtimeProbeSymbol  = "github.com/opencode-ai/opencode/internal/version.Version"
+	runtimeProbeSymbol  = "github.com/RamSuryaCH/rsch-cli/internal/version.Version"
 )
 
 type Target struct {

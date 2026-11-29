@@ -7,7 +7,7 @@ before:
 
 builds:
   - id: rsch
-    main: ./main.go
+    main: ./cmd/rsch
     env:
       - CGO_ENABLED=0
     goos:
@@ -20,7 +20,7 @@ builds:
     flags:
       - -trimpath
     ldflags:
-      - -s -w -buildid= -X github.com/opencode-ai/opencode/internal/version.Version={{.Version}}
+      - -s -w -buildid= -X github.com/RamSuryaCH/rsch-cli/internal/version.Version={{.Version}}
     mod_timestamp: '{{ .CommitTimestamp }}'
 
 archives:
