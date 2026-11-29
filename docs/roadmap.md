@@ -4,7 +4,7 @@ Prioritised by impact (for developer productivity and the pain points in [resear
 feasibility for a solo maintainer. Core direction: **local-first** (local models by default, hosted
 providers bring-your-own-key) and **fewer tokens, more done**. Status labels: **done** means implemented, tested and verified;
 **partial** means it exists but has a known gap; **planned** means not started.
-The older slice-by-slice history is in [ROADMAP.md](ROADMAP.md).
+The older slice-by-slice history is in [roadmap-history.md](roadmap-history.md).
 
 | # | Item | Why | Status |
 | --- | --- | --- | --- |
