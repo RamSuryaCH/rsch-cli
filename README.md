@@ -2,8 +2,6 @@
 
 **Fewer tokens, more done: a local-first AI coding agent for the terminal that sends the model only the context it needs.**
 
-Off Campus code: `PXKN2X`
-
 RSCH aims to run entirely on your machine, with Ollama or another local OpenAI-compatible server as the
 model and no cloud service or API key required. Hosted providers (Anthropic, OpenAI, Gemini, and others)
 are optional and bring-your-own-key. Every action is approval-gated.
