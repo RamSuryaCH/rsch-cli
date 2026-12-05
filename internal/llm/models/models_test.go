@@ -72,3 +72,18 @@ func TestCachePricesUseWriteAndReadCategories(t *testing.T) {
 		t.Fatalf("UsageCost() = %.2f, want %.2f", got, want)
 	}
 }
+
+func TestXAIModelsUseXAIProviderAndAPIName(t *testing.T) {
+	for _, id := range []ModelID{XAIGrok47, XAIGrok46, XAIGrok45, XAIGrok43} {
+		model, ok := SupportedModels[id]
+		if !ok {
+			t.Fatalf("model %q is not registered", id)
+		}
+		if model.Provider != ProviderXAI {
+			t.Errorf("model %q provider = %q, want %q", id, model.Provider, ProviderXAI)
+		}
+		if model.APIModel != string(id) {
+			t.Errorf("model %q APIModel = %q, want %q", id, model.APIModel, id)
+		}
+	}
+}

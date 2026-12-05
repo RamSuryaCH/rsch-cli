@@ -175,7 +175,13 @@ export LOCAL_ENDPOINT=http://gpu-box:11434/v1
 # Optional: a hosted provider (bring your own key)
 export ANTHROPIC_API_KEY=...        # or OPENAI_API_KEY, GEMINI_API_KEY, ...
 rsch exec "Summarize this repository" -q
+
+# Optional: xAI Grok (bring your own key; defaults to grok-4.7 when it is the only key set)
+export XAI_API_KEY=...
+rsch exec "Summarize this repository" -q
 ```
+
+The xAI provider comes from upstream OpenCode (OpenAI-compatible endpoint at `api.x.ai`). I updated its model list to Grok 4.7, 4.6, 4.5 and 4.3 on 5 December 2026. That change has unit tests but I have not run it against a live xAI key.
 
 For local models, the server's context window must hold RSCH's agent prompt and tool definitions, which come
 to about 10k tokens. Ollama's default is 4096. See [docs/usage.md](docs/usage.md#using-a-self-hosted-model-provider).

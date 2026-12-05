@@ -156,7 +156,7 @@ You can configure RSCH using environment variables:
 | Google Gemini | `GEMINI_API_KEY` | Gemini models |
 | Groq | `GROQ_API_KEY` | Hosted open models |
 | OpenRouter | `OPENROUTER_API_KEY` | OpenRouter model IDs |
-| xAI | `XAI_API_KEY` | Grok models |
+| xAI | `XAI_API_KEY` | Grok models. With only this key set, RSCH defaults to `grok-4.7` (title generation uses `grok-4.3`). Grok 4.7, 4.6, 4.5 and 4.3 are listed, along with the older Grok 3 entries. Listed prices come from the [xAI model list](https://docs.x.ai/docs/models) as read on 5 December 2026. |
 | AWS Bedrock | AWS credentials/profile and region | Claude 3.7 Sonnet; standard AWS credential discovery applies |
 | Azure OpenAI | `AZURE_OPENAI_ENDPOINT` and optional `AZURE_OPENAI_API_KEY` | Entra ID can be used when the API key is omitted |
 | Google Cloud Vertex AI | `VERTEXAI_PROJECT` + `VERTEXAI_LOCATION`, or Google Cloud project/region variables | Gemini models |
