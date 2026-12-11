@@ -1,0 +1,352 @@
+use crate::ui;
+use anyhow::Result;
+use ratatui::crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
+use ratatui::DefaultTerminal;
+use rsch_core::{AgentEvent, Mode};
+use rsch_server::client::Client;
+use std::time::Duration;
+use tokio::sync::mpsc::{unbounded_channel, UnboundedSender};
+use tokio::task::JoinHandle;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Banner,
+    User,
+    Assistant,
+    ToolCall,
+    ToolOk,
+    ToolErr,
+    Notice,
+    Error,
+}
+
+pub struct Entry {
+    pub kind: Kind,
+    pub text: String,
+}
+
+pub struct App {
+    pub entries: Vec<Entry>,
+    pub input: String,
+    pub busy: bool,
+    pub mode: Mode,
+    pub scroll: usize,
+    pub tick: usize,
+    pub provider: String,
+    pub workspace: String,
+    pub last_prompt_tokens: u64,
+    pub total_completion_tokens: u64,
+    pub quit: bool,
+    pub history: Vec<String>,
+    pub hist_pos: Option<usize>,
+}
+
+enum AppEvent {
+    Term(Event),
+    Tick,
+    Agent(AgentEvent),
+    TurnEnded,
+}
+
+impl App {
+    pub fn push(&mut self, kind: Kind, text: impl Into<String>) {
+        self.entries.push(Entry {
+            kind,
+            text: text.into(),
+        });
+        self.scroll = 0;
+    }
+}
+
+const HELP: &str =
+    "Enter send · Ctrl+C cancel/quit · Ctrl+D quit · PgUp/PgDn scroll · ↑/↓ history\n\
+/mode ro|write|full  set permissions (current: shown in header)\n\
+/tools               list tools and plugins\n\
+/new                 start a fresh session\n\
+/clear               clear the screen\n\
+/exit                quit";
+
+pub async fn run(client: Client) -> Result<()> {
+    let info = client.info().await?;
+    let provider = info["provider"].as_str().unwrap_or("none").to_string();
+    let mut app = App {
+        entries: vec![],
+        input: String::new(),
+        busy: false,
+        mode: Mode::ReadOnly,
+        scroll: 0,
+        tick: 0,
+        provider,
+        workspace: info["workspace"].as_str().unwrap_or("").to_string(),
+        last_prompt_tokens: 0,
+        total_completion_tokens: 0,
+        quit: false,
+        history: vec![],
+        hist_pos: None,
+    };
+    app.push(
+        Kind::Banner,
+        format!(
+            "RSCH {}  ·  type a request, or /help",
+            info["version"].as_str().unwrap_or("")
+        ),
+    );
+    match info["provider_error"].as_str() {
+        Some(e) => app.push(Kind::Error, format!("No model provider: {e}\nTools still work: try /tools")),
+        None => app.push(Kind::Notice, "Read-only mode. Use /mode write or /mode full to let the agent change files or run commands."),
+    }
+    let mut terminal = ratatui::init();
+    let res = event_loop(&mut terminal, &client, &mut app).await;
+    ratatui::restore();
+    res
+}
+
+async fn event_loop(terminal: &mut DefaultTerminal, client: &Client, app: &mut App) -> Result<()> {
+    let (tx, mut rx) = unbounded_channel::<AppEvent>();
+    let key_tx = tx.clone();
+    std::thread::spawn(move || loop {
+        let msg = if event::poll(Duration::from_millis(100)).unwrap_or(false) {
+            match event::read() {
+                Ok(e) => AppEvent::Term(e),
+                Err(_) => break,
+            }
+        } else {
+            AppEvent::Tick
+        };
+        if key_tx.send(msg).is_err() {
+            break;
+        }
+    });
+
+    let mut session = client.create_session().await?;
+    let mut task: Option<JoinHandle<()>> = None;
+    terminal.draw(|f| ui::draw(f, app))?;
+    while let Some(ev) = rx.recv().await {
+        match ev {
+            AppEvent::Tick => app.tick = app.tick.wrapping_add(1),
+            AppEvent::Agent(a) => apply_agent_event(app, a),
+            AppEvent::TurnEnded => {
+                app.busy = false;
+                task = None;
+            }
+            AppEvent::Term(Event::Key(k)) if k.kind == KeyEventKind::Press => {
+                let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
+                match k.code {
+                    KeyCode::Char('c') if ctrl => {
+                        if app.busy {
+                            if let Some(t) = task.take() {
+                                t.abort();
+                            }
+                            app.busy = false;
+                            app.push(Kind::Notice, "Interrupted.");
+                        } else if !app.input.is_empty() {
+                            app.input.clear();
+                        } else {
+                            app.quit = true;
+                        }
+                    }
+                    KeyCode::Char('d') if ctrl => app.quit = true,
+                    KeyCode::Char('u') if ctrl => app.input.clear(),
+                    KeyCode::Char(c) if !ctrl => {
+                        app.input.push(c);
+                        app.hist_pos = None;
+                    }
+                    KeyCode::Backspace => {
+                        app.input.pop();
+                    }
+                    KeyCode::Esc => app.input.clear(),
+                    KeyCode::PageUp => app.scroll = app.scroll.saturating_add(10),
+                    KeyCode::PageDown => app.scroll = app.scroll.saturating_sub(10),
+                    KeyCode::Up => history_step(app, true),
+                    KeyCode::Down => history_step(app, false),
+                    KeyCode::Enter => {
+                        let line = std::mem::take(&mut app.input);
+                        let line = line.trim().to_string();
+                        if line.is_empty() {
+                            continue;
+                        }
+                        if app.history.last() != Some(&line) {
+                            app.history.push(line.clone());
+                        }
+                        app.hist_pos = None;
+                        if let Some(cmd) = line.strip_prefix('/') {
+                            if let Some(new_session) = slash(app, client, &tx, cmd).await {
+                                session = new_session;
+                            }
+                        } else if app.busy {
+                            app.push(
+                                Kind::Notice,
+                                "Still working. Press Ctrl+C to interrupt first.",
+                            );
+                        } else {
+                            app.push(Kind::User, line.clone());
+                            app.busy = true;
+                            task = Some(spawn_turn(
+                                client.clone(),
+                                session.clone(),
+                                line,
+                                app.mode,
+                                tx.clone(),
+                            ));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            AppEvent::Term(_) => {}
+        }
+        if app.quit {
+            break;
+        }
+        terminal.draw(|f| ui::draw(f, app))?;
+    }
+    if let Some(t) = task {
+        t.abort();
+    }
+    Ok(())
+}
+
+fn history_step(app: &mut App, up: bool) {
+    if app.history.is_empty() {
+        return;
+    }
+    let n = app.history.len();
+    let pos = match (app.hist_pos, up) {
+        (None, true) => n - 1,
+        (Some(p), true) => p.saturating_sub(1),
+        (Some(p), false) if p + 1 < n => p + 1,
+        (Some(_), false) => {
+            app.hist_pos = None;
+            app.input.clear();
+            return;
+        }
+        (None, false) => return,
+    };
+    app.hist_pos = Some(pos);
+    app.input = app.history[pos].clone();
+}
+
+fn spawn_turn(
+    client: Client,
+    session: String,
+    text: String,
+    mode: Mode,
+    tx: UnboundedSender<AppEvent>,
+) -> JoinHandle<()> {
+    tokio::spawn(async move {
+        let t2 = tx.clone();
+        let r = client
+            .stream_message(&session, &text, mode, move |e| {
+                t2.send(AppEvent::Agent(e)).is_ok()
+            })
+            .await;
+        if let Err(e) = r {
+            let _ = tx.send(AppEvent::Agent(AgentEvent::Error {
+                message: format!("{e:#}"),
+            }));
+        }
+        let _ = tx.send(AppEvent::TurnEnded);
+    })
+}
+
+fn apply_agent_event(app: &mut App, ev: AgentEvent) {
+    match ev {
+        AgentEvent::Text { content } => app.push(Kind::Assistant, content),
+        AgentEvent::ToolCall { name, args } => {
+            let a = args.to_string();
+            let a = if a.chars().count() > 160 {
+                format!("{}…", a.chars().take(160).collect::<String>())
+            } else {
+                a
+            };
+            app.push(Kind::ToolCall, format!("{name} {a}"));
+        }
+        AgentEvent::ToolResult { ok, output, name } => {
+            let lines: Vec<&str> = output.lines().collect();
+            let mut shown = lines.iter().take(8).copied().collect::<Vec<_>>().join("\n");
+            if lines.len() > 8 {
+                shown.push_str(&format!("\n… {} more lines", lines.len() - 8));
+            }
+            app.push(
+                if ok { Kind::ToolOk } else { Kind::ToolErr },
+                format!("{name}: {shown}"),
+            );
+        }
+        AgentEvent::Usage {
+            prompt_tokens,
+            completion_tokens,
+        } => {
+            app.last_prompt_tokens = prompt_tokens;
+            app.total_completion_tokens += completion_tokens;
+        }
+        AgentEvent::Notice { message } => app.push(Kind::Notice, message),
+        AgentEvent::Error { message } => app.push(Kind::Error, message),
+        AgentEvent::Done => {}
+    }
+}
+
+/// Returns a new session id if the command replaced the session.
+async fn slash(
+    app: &mut App,
+    client: &Client,
+    tx: &UnboundedSender<AppEvent>,
+    cmd: &str,
+) -> Option<String> {
+    let mut parts = cmd.split_whitespace();
+    match parts.next().unwrap_or("") {
+        "exit" | "quit" | "q" => app.quit = true,
+        "help" | "?" => app.push(Kind::Notice, HELP),
+        "clear" => app.entries.clear(),
+        "mode" => match parts.next().and_then(Mode::parse) {
+            Some(m) => {
+                app.mode = m;
+                app.push(Kind::Notice, format!("Mode: {}", m.as_str()));
+            }
+            None => app.push(Kind::Error, "usage: /mode ro | write | full"),
+        },
+        "tools" => {
+            let (c, t) = (client.clone(), tx.clone());
+            tokio::spawn(async move {
+                let msg = match c.tools().await {
+                    Ok(v) => v["tools"]
+                        .as_array()
+                        .map(|a| {
+                            a.iter()
+                                .map(|t| {
+                                    format!(
+                                        "{:<13} {:<6} {}{}",
+                                        t["name"].as_str().unwrap_or(""),
+                                        t["risk"].as_str().unwrap_or(""),
+                                        t["plugin"]
+                                            .as_str()
+                                            .map(|p| format!("[{p}] "))
+                                            .unwrap_or_default(),
+                                        t["description"]
+                                            .as_str()
+                                            .unwrap_or("")
+                                            .chars()
+                                            .take(70)
+                                            .collect::<String>()
+                                    )
+                                })
+                                .collect::<Vec<_>>()
+                                .join("\n")
+                        })
+                        .unwrap_or_default(),
+                    Err(e) => format!("{e:#}"),
+                };
+                let _ = t.send(AppEvent::Agent(AgentEvent::Notice { message: msg }));
+            });
+        }
+        "new" => match client.create_session().await {
+            Ok(id) => {
+                app.entries.clear();
+                app.push(Kind::Notice, "New session.");
+                return Some(id);
+            }
+            Err(e) => app.push(Kind::Error, format!("{e:#}")),
+        },
+        other => app.push(Kind::Error, format!("unknown command /{other}. Try /help")),
+    }
+    None
+}

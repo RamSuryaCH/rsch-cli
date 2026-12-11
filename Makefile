@@ -12,3 +12,14 @@ install:
 
 test:
 	go test ./...
+
+# Rust rewrite (see rust/README.md).
+.PHONY: rust-build rust-install rust-test
+rust-build:
+	cd rust && cargo build --release
+
+rust-install:
+	cargo install --path rust/crates/cli
+
+rust-test:
+	cd rust && cargo test && cargo clippy --all-targets -- -D warnings
