@@ -1,16 +1,21 @@
 //! RSCH core: provider abstraction, tool registry, permission policy, loop guard and agent loop.
 
 pub mod agent;
+pub mod anthropic;
 pub mod builtin;
+pub mod compact;
+pub mod diff;
 pub mod guard;
+pub mod instructions;
 pub mod provider;
+pub mod skills;
 pub mod tool;
 pub mod types;
 
-pub use agent::{run_turn, AgentEvent, SYSTEM_PROMPT};
+pub use agent::{run_turn, AgentEvent, ApprovalRequest, Approver, SYSTEM_PROMPT};
 pub use guard::{LoopGuard, Verdict};
 pub use provider::{detect_provider, Provider};
-pub use tool::{Mode, Risk, Tool, ToolContext, ToolOutcome, ToolRegistry};
+pub use tool::{Decision, Mode, Risk, Tool, ToolContext, ToolOutcome, ToolRegistry};
 pub use types::*;
 
 /// Shorten `s` to roughly `max` bytes, keeping the head and tail and marking the cut.

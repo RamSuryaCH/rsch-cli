@@ -171,3 +171,79 @@ async fn refuses_remote_bind_without_token() {
     let st = AppState::with_provider(d.path(), None, None, None).unwrap();
     assert!(serve(st, "0.0.0.0:0".parse().unwrap()).await.is_err());
 }
+
+#[tokio::test]
+async fn approval_flow_over_rest() {
+    let (c, _b, d) = start().await;
+    let sid = c.create_session().await.unwrap();
+    let c2 = c.clone();
+    let sid2 = sid.clone();
+    let mut seen_preview = String::new();
+    let mut done = false;
+    c.stream_message(
+        &sid,
+        r#"tool:write_file {"path":"out.txt","content":"approved\n"}"#,
+        Mode::Ask,
+        |e| {
+            match &e {
+                AgentEvent::Approval { id, preview, .. } => {
+                    seen_preview = preview.clone().unwrap_or_default();
+                    let (c3, s3, i3) = (c2.clone(), sid2.clone(), id.clone());
+                    tokio::spawn(async move { c3.answer_approval(&s3, &i3, true).await.unwrap() });
+                }
+                AgentEvent::Done => done = true,
+                _ => {}
+            }
+            true
+        },
+    )
+    .await
+    .unwrap();
+    assert!(done);
+    assert!(seen_preview.contains("+approved"), "{seen_preview}");
+    assert_eq!(
+        std::fs::read_to_string(d.path().join("out.txt")).unwrap(),
+        "approved\n"
+    );
+}
+
+#[tokio::test]
+async fn declined_approval_leaves_files_alone_and_unknown_id_is_404() {
+    let (c, _b, d) = start().await;
+    let sid = c.create_session().await.unwrap();
+    let (c2, sid2) = (c.clone(), sid.clone());
+    c.stream_message(
+        &sid,
+        r#"tool:bash {"command":"touch pwned"}"#,
+        Mode::Ask,
+        |e| {
+            if let AgentEvent::Approval { id, .. } = &e {
+                let (c3, s3, i3) = (c2.clone(), sid2.clone(), id.clone());
+                tokio::spawn(async move { c3.answer_approval(&s3, &i3, false).await.unwrap() });
+            }
+            true
+        },
+    )
+    .await
+    .unwrap();
+    assert!(!d.path().join("pwned").exists());
+    assert!(c.answer_approval(&sid, "nope", true).await.is_err());
+}
+
+#[tokio::test]
+async fn skills_and_project_instructions_reach_the_agent() {
+    let d = tempfile::tempdir().unwrap();
+    std::fs::write(d.path().join("AGENTS.md"), "Always run cargo test.").unwrap();
+    let p: Arc<dyn Provider> = Arc::new(Mock { reply: "x".into() });
+    let st = AppState::with_provider(d.path(), Some("t".into()), Some(p), None).unwrap();
+    assert!(st.system_prompt.contains("Always run cargo test."));
+    assert!(st.system_prompt.contains("- code-review:"));
+    let (addr, _h) = serve(st, "127.0.0.1:0".parse().unwrap()).await.unwrap();
+    let c = Client::new(format!("http://{addr}"), "t".into());
+    let r = c
+        .run_tool("skill", json!({"name":"debugging"}), Mode::ReadOnly)
+        .await
+        .unwrap();
+    assert_eq!(r["ok"], true);
+    assert!(r["output"].as_str().unwrap().contains("Reproduce first"));
+}

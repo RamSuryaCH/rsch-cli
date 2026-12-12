@@ -217,6 +217,14 @@ pub async fn detect_provider() -> Result<Box<dyn Provider>> {
             &model,
         )?));
     }
+    if let Some(key) = env("ANTHROPIC_API_KEY") {
+        let model = env("RSCH_MODEL").unwrap_or_else(|| "claude-sonnet-4-5".into());
+        return Ok(Box::new(crate::anthropic::Anthropic::new(
+            env("ANTHROPIC_BASE_URL").as_deref(),
+            key,
+            &model,
+        )?));
+    }
     if let Some(key) = env("OPENAI_API_KEY") {
         let model = env("RSCH_MODEL").unwrap_or_else(|| "gpt-4.1-mini".into());
         return Ok(Box::new(OpenAiCompat::new(

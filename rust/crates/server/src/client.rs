@@ -65,6 +65,22 @@ impl Client {
             .ok_or_else(|| anyhow!("server returned no session id"))
     }
 
+    /// Answer a pending approval request. Returns an error if it already timed out or was cancelled.
+    pub async fn answer_approval(
+        &self,
+        session: &str,
+        approval_id: &str,
+        approve: bool,
+    ) -> Result<()> {
+        self.json(
+            self.http
+                .post(self.url(&format!("/v1/sessions/{session}/approvals/{approval_id}")))
+                .json(&json!({"approve":approve})),
+        )
+        .await
+        .map(|_| ())
+    }
+
     /// Send a message and stream events to `on_event` until the turn ends.
     /// Return `false` from `on_event` to stop early (this closes the connection and cancels the turn).
     pub async fn stream_message(

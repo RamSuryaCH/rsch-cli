@@ -16,16 +16,21 @@ pub fn spec() -> Value {
                 "summary": "Run one tool directly under a permission mode",
                 "security": auth,
                 "requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {
-                    "args": {"type": "object"}, "mode": {"type": "string", "enum": ["read-only", "workspace-write", "full"], "default": "read-only"}}}}}},
+                    "args": {"type": "object"}, "mode": {"type": "string", "enum": ["read-only", "ask", "workspace-write", "full"], "default": "read-only"}}}}}},
                 "responses": {"200": {"description": "{ok, output}"}, "404": {"description": "unknown tool"}}}},
             "/v1/sessions": {"post": {"summary": "Create a session", "security": auth, "responses": {"201": {"description": "{id}"}}}},
             "/v1/sessions/{id}": {"get": {"summary": "Session transcript", "security": auth, "responses": {"200": {"description": "messages"}, "404": {"description": "no such session"}}}},
+            "/v1/sessions/{id}/approvals/{approval_id}": {"post": {
+                "summary": "Answer an `approval` event. Needed in modes `ask` and `workspace-write` (for commands); unanswered requests are denied after 10 minutes.",
+                "security": auth,
+                "requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": ["approve"], "properties": {"approve": {"type": "boolean"}}}}}},
+                "responses": {"200": {"description": "recorded"}, "404": {"description": "no pending approval with that id"}}}},
             "/v1/sessions/{id}/messages": {"post": {
                 "summary": "Send a user message and run the agent. Streams Server-Sent Events; add ?stream=false for one JSON response.",
                 "security": auth,
                 "requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": ["content"], "properties": {
-                    "content": {"type": "string"}, "mode": {"type": "string", "enum": ["read-only", "workspace-write", "full"], "default": "read-only"}}}}}},
-                "responses": {"200": {"description": "events: text, tool_call, tool_result, usage, notice, done, error"},
+                    "content": {"type": "string"}, "mode": {"type": "string", "enum": ["read-only", "ask", "workspace-write", "full"], "default": "read-only"}}}}}},
+                "responses": {"200": {"description": "events: text, tool_call, tool_result, approval, usage, notice, done, error"},
                               "409": {"description": "session busy"}, "503": {"description": "no provider"}}}}
         }
     })

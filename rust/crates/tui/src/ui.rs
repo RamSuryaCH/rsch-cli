@@ -1,8 +1,9 @@
 use crate::app::{App, Kind};
+use ratatui::layout::Rect;
 use ratatui::layout::{Constraint, Layout};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Borders, Paragraph};
+use ratatui::widgets::{Block, Borders, Clear, Paragraph, Wrap};
 use ratatui::Frame;
 use rsch_core::Mode;
 
@@ -20,6 +21,7 @@ pub fn draw(f: &mut Frame, app: &App) {
 
     let mode_color = match app.mode {
         Mode::ReadOnly => Color::Green,
+        Mode::Ask => Color::Cyan,
         Mode::WorkspaceWrite => Color::Yellow,
         Mode::Full => Color::Red,
     };
@@ -121,6 +123,75 @@ pub fn draw(f: &mut Frame, app: &App) {
     f.render_widget(input, chunks[3]);
     let cx = chunks[3].x + 3 + chars.len().min(inner_w) as u16;
     f.set_cursor_position((cx, chunks[3].y + 1));
+
+    if let Some(a) = &app.approval {
+        draw_approval(f, area, a);
+    }
+}
+
+fn draw_approval(f: &mut Frame, area: Rect, a: &crate::app::Approval) {
+    let w = area.width.saturating_sub(6).clamp(20, 110);
+    let max_h = area.height.saturating_sub(4).clamp(8, 30);
+    let mut lines: Vec<Line> = vec![Line::from(vec![
+        Span::styled("Run ", Style::new().add_modifier(Modifier::BOLD)),
+        Span::styled(
+            a.name.clone(),
+            Style::new().fg(Color::Yellow).add_modifier(Modifier::BOLD),
+        ),
+        Span::raw("?"),
+    ])];
+    match &a.preview {
+        Some(p) => {
+            lines.push(Line::raw(""));
+            let body_max = max_h.saturating_sub(6) as usize;
+            let all: Vec<&str> = p.lines().collect();
+            for l in all.iter().take(body_max) {
+                let style = if l.starts_with("+++") || l.starts_with("---") {
+                    Style::new().add_modifier(Modifier::BOLD)
+                } else if l.starts_with('+') {
+                    Style::new().fg(Color::Green)
+                } else if l.starts_with('-') {
+                    Style::new().fg(Color::Red)
+                } else if l.starts_with("@@") {
+                    Style::new().fg(Color::Cyan)
+                } else {
+                    Style::new()
+                };
+                lines.push(Line::from(Span::styled((*l).to_string(), style)));
+            }
+            if all.len() > body_max {
+                lines.push(Line::styled(
+                    format!("… {} more lines", all.len() - body_max),
+                    Style::new().fg(Color::DarkGray),
+                ));
+            }
+        }
+        None => lines.push(Line::raw(a.args.clone())),
+    }
+    lines.push(Line::raw(""));
+    lines.push(Line::from(vec![
+        Span::styled(" y ", Style::new().bg(Color::Green).fg(Color::Black)),
+        Span::raw(" approve   "),
+        Span::styled(" n ", Style::new().bg(Color::Red).fg(Color::Black)),
+        Span::raw(" decline (or Esc)"),
+    ]));
+    let h = (lines.len() as u16 + 2).min(max_h).min(area.height);
+    let r = Rect {
+        x: area.x + (area.width.saturating_sub(w)) / 2,
+        y: area.y + (area.height.saturating_sub(h)) / 2,
+        width: w.min(area.width),
+        height: h,
+    };
+    f.render_widget(Clear, r);
+    f.render_widget(
+        Paragraph::new(lines).wrap(Wrap { trim: false }).block(
+            Block::default()
+                .borders(Borders::ALL)
+                .border_style(Style::new().fg(Color::Yellow))
+                .title(" Approval needed "),
+        ),
+        r,
+    );
 }
 
 fn short(p: &str) -> String {

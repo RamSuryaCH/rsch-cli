@@ -25,7 +25,15 @@ pub struct Entry {
     pub text: String,
 }
 
+pub struct Approval {
+    pub id: String,
+    pub name: String,
+    pub args: String,
+    pub preview: Option<String>,
+}
+
 pub struct App {
+    pub approval: Option<Approval>,
     pub entries: Vec<Entry>,
     pub input: String,
     pub busy: bool,
@@ -60,7 +68,7 @@ impl App {
 
 const HELP: &str =
     "Enter send · Ctrl+C cancel/quit · Ctrl+D quit · PgUp/PgDn scroll · ↑/↓ history\n\
-/mode ro|write|full  set permissions (current: shown in header)\n\
+/mode ro|ask|write|full  set permissions (shown in the header)\n                     ro: reads only · ask: approve each change · write: edits auto, commands ask · full: no prompts\n\
 /tools               list tools and plugins\n\
 /new                 start a fresh session\n\
 /clear               clear the screen\n\
@@ -70,10 +78,11 @@ pub async fn run(client: Client) -> Result<()> {
     let info = client.info().await?;
     let provider = info["provider"].as_str().unwrap_or("none").to_string();
     let mut app = App {
+        approval: None,
         entries: vec![],
         input: String::new(),
         busy: false,
-        mode: Mode::ReadOnly,
+        mode: Mode::Ask,
         scroll: 0,
         tick: 0,
         provider,
@@ -93,7 +102,7 @@ pub async fn run(client: Client) -> Result<()> {
     );
     match info["provider_error"].as_str() {
         Some(e) => app.push(Kind::Error, format!("No model provider: {e}\nTools still work: try /tools")),
-        None => app.push(Kind::Notice, "Read-only mode. Use /mode write or /mode full to let the agent change files or run commands."),
+        None => app.push(Kind::Notice, "Ask mode: reads run freely; you approve every file change and command (y/n). /mode ro locks it to read-only, /mode full approves everything."),
     }
     let mut terminal = ratatui::init();
     let res = event_loop(&mut terminal, &client, &mut app).await;
@@ -131,6 +140,35 @@ async fn event_loop(terminal: &mut DefaultTerminal, client: &Client, app: &mut A
             }
             AppEvent::Term(Event::Key(k)) if k.kind == KeyEventKind::Press => {
                 let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
+                if let Some(a) = app.approval.take() {
+                    let answer = match k.code {
+                        KeyCode::Char('y') | KeyCode::Char('Y') => Some(true),
+                        KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Esc => Some(false),
+                        KeyCode::Char('c') if ctrl => Some(false),
+                        _ => None,
+                    };
+                    match answer {
+                        None => app.approval = Some(a), // ignore other keys while a decision is pending
+                        Some(yes) => {
+                            app.push(
+                                Kind::Notice,
+                                format!(
+                                    "{} {}",
+                                    if yes { "Approved:" } else { "Declined:" },
+                                    a.name
+                                ),
+                            );
+                            let (c, sid) = (client.clone(), session.clone());
+                            tokio::spawn(async move {
+                                let _ = c.answer_approval(&sid, &a.id, yes).await;
+                            });
+                        }
+                    }
+                    if !(ctrl && matches!(k.code, KeyCode::Char('c'))) {
+                        terminal.draw(|f| ui::draw(f, app))?;
+                        continue;
+                    }
+                }
                 match k.code {
                     KeyCode::Char('c') if ctrl => {
                         if app.busy {
@@ -279,6 +317,19 @@ fn apply_agent_event(app: &mut App, ev: AgentEvent) {
             app.last_prompt_tokens = prompt_tokens;
             app.total_completion_tokens += completion_tokens;
         }
+        AgentEvent::Approval {
+            id,
+            name,
+            args,
+            preview,
+        } => {
+            app.approval = Some(Approval {
+                id,
+                name,
+                args: args.to_string(),
+                preview,
+            });
+        }
         AgentEvent::Notice { message } => app.push(Kind::Notice, message),
         AgentEvent::Error { message } => app.push(Kind::Error, message),
         AgentEvent::Done => {}
@@ -302,7 +353,7 @@ async fn slash(
                 app.mode = m;
                 app.push(Kind::Notice, format!("Mode: {}", m.as_str()));
             }
-            None => app.push(Kind::Error, "usage: /mode ro | write | full"),
+            None => app.push(Kind::Error, "usage: /mode ro | ask | write | full"),
         },
         "tools" => {
             let (c, t) = (client.clone(), tx.clone());

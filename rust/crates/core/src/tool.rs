@@ -20,23 +20,40 @@ pub enum Risk {
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "kebab-case")]
 pub enum Mode {
+    /// Reads only; writes and commands are denied.
     #[default]
     ReadOnly,
+    /// Reads run; every write and command needs the user's approval.
+    Ask,
+    /// Reads and workspace writes run; commands need approval.
     WorkspaceWrite,
+    /// Everything runs without asking.
     Full,
 }
 
+/// What the policy says about one tool call.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Decision {
+    Allow,
+    Ask,
+    Deny,
+}
+
 impl Mode {
-    pub fn allows(self, r: Risk) -> bool {
-        match r {
-            Risk::Read => true,
-            Risk::Write => matches!(self, Mode::WorkspaceWrite | Mode::Full),
-            Risk::Exec => self == Mode::Full,
+    pub fn decide(self, r: Risk) -> Decision {
+        use Decision::*;
+        match (self, r) {
+            (_, Risk::Read) | (Mode::Full, _) => Allow,
+            (Mode::ReadOnly, _) => Deny,
+            (Mode::Ask, _) => Ask,
+            (Mode::WorkspaceWrite, Risk::Write) => Allow,
+            (Mode::WorkspaceWrite, Risk::Exec) => Ask,
         }
     }
     pub fn as_str(self) -> &'static str {
         match self {
             Mode::ReadOnly => "read-only",
+            Mode::Ask => "ask",
             Mode::WorkspaceWrite => "workspace-write",
             Mode::Full => "full",
         }
@@ -44,6 +61,7 @@ impl Mode {
     pub fn parse(s: &str) -> Option<Mode> {
         match s {
             "read-only" | "ro" => Some(Mode::ReadOnly),
+            "ask" => Some(Mode::Ask),
             "workspace-write" | "write" => Some(Mode::WorkspaceWrite),
             "full" => Some(Mode::Full),
             _ => None,
@@ -117,6 +135,10 @@ impl ToolContext {
 pub trait Tool: Send + Sync {
     fn spec(&self) -> ToolSpec;
     async fn run(&self, ctx: &ToolContext, args: Value) -> Result<String>;
+    /// What the call would do, shown to the user before approval (for example a diff).
+    fn preview(&self, _ctx: &ToolContext, _args: &Value) -> Option<String> {
+        None
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -147,11 +169,42 @@ impl ToolRegistry {
         self.tools.contains_key(name)
     }
 
-    /// Run a tool under a permission mode. Never panics on bad input; failures are returned as outcomes.
+    pub fn spec_of(&self, name: &str) -> Option<ToolSpec> {
+        self.tools.get(name).map(|t| t.spec())
+    }
+
+    pub fn preview(&self, ctx: &ToolContext, name: &str, args: &Value) -> Option<String> {
+        self.tools.get(name).and_then(|t| t.preview(ctx, args))
+    }
+
+    /// Run a tool under a permission mode with no way to ask the user: calls that would need
+    /// approval are denied (fail closed). Never panics on bad input.
     pub async fn execute(
         &self,
         ctx: &ToolContext,
         mode: Mode,
+        name: &str,
+        args: Value,
+    ) -> ToolOutcome {
+        let Some(spec) = self.spec_of(name) else {
+            return ToolOutcome {
+                ok: false,
+                output: format!("unknown tool: {name}"),
+            };
+        };
+        match mode.decide(spec.risk) {
+            Decision::Allow => self.execute_approved(ctx, name, args).await,
+            d => ToolOutcome {
+                ok: false,
+                output: denial(name, spec.risk, mode, d),
+            },
+        }
+    }
+
+    /// Run a tool whose permission has already been settled (allowed by policy or approved by the user).
+    pub async fn execute_approved(
+        &self,
+        ctx: &ToolContext,
         name: &str,
         args: Value,
     ) -> ToolOutcome {
@@ -161,17 +214,6 @@ impl ToolRegistry {
                 output: format!("unknown tool: {name}"),
             };
         };
-        let spec = tool.spec();
-        if !mode.allows(spec.risk) {
-            return ToolOutcome {
-                ok: false,
-                output: format!(
-                    "permission denied: '{name}' needs {:?} access but the mode is {}. Ask the user to allow it with --mode or /mode.",
-                    spec.risk,
-                    mode.as_str()
-                ),
-            };
-        }
         match tool.run(ctx, args).await {
             Ok(out) => ToolOutcome {
                 ok: true,
@@ -182,6 +224,19 @@ impl ToolRegistry {
                 output: format!("error: {e:#}"),
             },
         }
+    }
+}
+
+pub fn denial(name: &str, risk: Risk, mode: Mode, d: Decision) -> String {
+    match d {
+        Decision::Ask => format!(
+            "permission denied: '{name}' needs the user's approval ({risk:?} access, mode {}) and none was given. Tell the user what you want to do instead of retrying.",
+            mode.as_str()
+        ),
+        _ => format!(
+            "permission denied: '{name}' needs {risk:?} access but the mode is {}. Ask the user to change the mode with --mode or /mode.",
+            mode.as_str()
+        ),
     }
 }
 
@@ -196,12 +251,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn mode_gates_risk() {
-        assert!(Mode::ReadOnly.allows(Risk::Read));
-        assert!(!Mode::ReadOnly.allows(Risk::Write));
-        assert!(Mode::WorkspaceWrite.allows(Risk::Write));
-        assert!(!Mode::WorkspaceWrite.allows(Risk::Exec));
-        assert!(Mode::Full.allows(Risk::Exec));
+    fn mode_policy_table() {
+        use Decision::*;
+        let table = [
+            (Mode::ReadOnly, [Allow, Deny, Deny]),
+            (Mode::Ask, [Allow, Ask, Ask]),
+            (Mode::WorkspaceWrite, [Allow, Allow, Ask]),
+            (Mode::Full, [Allow, Allow, Allow]),
+        ];
+        for (m, want) in table {
+            assert_eq!(
+                [
+                    m.decide(Risk::Read),
+                    m.decide(Risk::Write),
+                    m.decide(Risk::Exec)
+                ],
+                want,
+                "{m:?}"
+            );
+        }
     }
 
     #[test]

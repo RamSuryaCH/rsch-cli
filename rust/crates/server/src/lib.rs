@@ -16,9 +16,10 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use futures_util::StreamExt;
 use rsch_core::builtin::register_builtin;
+use rsch_core::skills::{self, SkillTool};
 use rsch_core::{
-    detect_provider, run_turn, AgentEvent, Message, Mode, Provider, ToolContext, ToolRegistry,
-    SYSTEM_PROMPT,
+    detect_provider, run_turn, AgentEvent, ApprovalRequest, Approver, Message, Mode, Provider,
+    ToolContext, ToolRegistry,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -32,16 +33,63 @@ use tokio_stream::wrappers::ReceiverStream;
 
 const MAX_SESSIONS: usize = 256;
 
-pub fn default_registry() -> ToolRegistry {
+/// Built-in tools, plugins and discovered skills, plus the system prompt that describes them.
+pub fn default_registry(root: &FsPath) -> (ToolRegistry, String, Vec<String>) {
     let mut r = ToolRegistry::new();
     register_builtin(&mut r);
     rsch_plugins::register_plugins(&mut r);
-    r
+    let (found, problems) = skills::discover(root);
+    let prompt = rsch_core::instructions::system_prompt(
+        root,
+        &skills::prompt_section(&found)
+            .into_iter()
+            .collect::<Vec<_>>(),
+    );
+    r.register(SkillTool { skills: found });
+    (r, prompt, problems)
 }
+
+type Pending = Arc<Mutex<HashMap<String, tokio::sync::oneshot::Sender<bool>>>>;
 
 struct Session {
     created: u64,
     history: Arc<tokio::sync::Mutex<Vec<Message>>>,
+    pending: Pending,
+}
+
+/// Asks the connected client. The answer arrives through `POST .../approvals/{id}`.
+struct RestApprover {
+    pending: Pending,
+}
+
+const APPROVAL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(600);
+
+#[async_trait::async_trait]
+impl Approver for RestApprover {
+    async fn approve(&self, req: ApprovalRequest, events: &mpsc::Sender<AgentEvent>) -> bool {
+        let (otx, orx) = tokio::sync::oneshot::channel();
+        self.pending.lock().unwrap().insert(req.id.clone(), otx);
+        let id = req.id.clone();
+        let sent = events
+            .send(AgentEvent::Approval {
+                id: req.id,
+                name: req.name,
+                args: req.args,
+                preview: req.preview,
+            })
+            .await;
+        let answer = if sent.is_err() {
+            false
+        } else {
+            tokio::select! {
+                a = orx => a.unwrap_or(false),
+                _ = events.closed() => false,
+                _ = tokio::time::sleep(APPROVAL_TIMEOUT) => false,
+            }
+        };
+        self.pending.lock().unwrap().remove(&id);
+        answer
+    }
 }
 
 #[derive(Clone)]
@@ -49,6 +97,8 @@ pub struct AppState {
     pub provider: Option<Arc<dyn Provider>>,
     pub provider_error: Option<String>,
     pub tools: Arc<ToolRegistry>,
+    pub system_prompt: Arc<String>,
+    pub skill_problems: Arc<Vec<String>>,
     pub ctx: ToolContext,
     token: Arc<String>,
     sessions: Arc<Mutex<HashMap<String, Arc<Session>>>>,
@@ -77,10 +127,13 @@ impl AppState {
                 uuid::Uuid::new_v4().simple()
             )
         });
+        let (tools, system_prompt, skill_problems) = default_registry(root);
         Ok(Self {
             provider,
             provider_error,
-            tools: Arc::new(default_registry()),
+            tools: Arc::new(tools),
+            system_prompt: Arc::new(system_prompt),
+            skill_problems: Arc::new(skill_problems),
             ctx: ToolContext::new(root)?,
             token: Arc::new(token),
             sessions: Default::default(),
@@ -144,6 +197,10 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/sessions", post(create_session))
         .route("/v1/sessions/{id}", get(get_session))
         .route("/v1/sessions/{id}/messages", post(send_message))
+        .route(
+            "/v1/sessions/{id}/approvals/{approval_id}",
+            post(answer_approval),
+        )
         .layer(middleware::from_fn_with_state(state.clone(), auth))
         .with_state(state)
 }
@@ -189,6 +246,7 @@ async fn info(State(st): State<AppState>) -> Json<Value> {
         "provider": st.provider.as_ref().map(|p| p.label()),
         "provider_error": st.provider_error,
         "tools": st.tools.specs().len(),
+        "skill_problems": *st.skill_problems,
     }))
 }
 
@@ -232,8 +290,9 @@ async fn create_session(State(st): State<AppState>) -> Result<(StatusCode, Json<
         Arc::new(Session {
             created,
             history: Arc::new(tokio::sync::Mutex::new(vec![Message::system(
-                SYSTEM_PROMPT,
+                st.system_prompt.as_str(),
             )])),
+            pending: Default::default(),
         }),
     );
     Ok((StatusCode::CREATED, Json(json!({"id":id}))))
@@ -277,6 +336,27 @@ fn yes() -> bool {
     true
 }
 
+#[derive(Deserialize)]
+struct ApprovalBody {
+    approve: bool,
+}
+
+async fn answer_approval(
+    State(st): State<AppState>,
+    Path((id, approval_id)): Path<(String, String)>,
+    Json(b): Json<ApprovalBody>,
+) -> Result<Json<Value>, ApiError> {
+    let s = find(&st, &id)?;
+    let tx = s.pending.lock().unwrap().remove(&approval_id);
+    match tx {
+        Some(tx) => {
+            let _ = tx.send(b.approve);
+            Ok(Json(json!({"ok":true})))
+        }
+        None => Err(ApiError::new(404, "no pending approval with that id")),
+    }
+}
+
 async fn send_message(
     State(st): State<AppState>,
     Path(id): Path<String>,
@@ -302,9 +382,22 @@ async fn send_message(
         .map_err(|_| ApiError::new(409, "session is busy"))?;
     let (tx, rx) = mpsc::channel::<AgentEvent>(64);
     let (tools, ctx, mode, content) = (st.tools.clone(), st.ctx.clone(), b.mode, b.content);
+    // Without a streaming client nobody can answer a prompt, so non-streaming calls never ask.
+    let approver = q.stream.then(|| RestApprover {
+        pending: session.pending.clone(),
+    });
     tokio::spawn(async move {
         history.push(Message::user(content));
-        let r = run_turn(provider.as_ref(), &tools, &ctx, mode, &mut history, &tx).await;
+        let r = run_turn(
+            provider.as_ref(),
+            &tools,
+            &ctx,
+            mode,
+            approver.as_ref().map(|a| a as &dyn Approver),
+            &mut history,
+            &tx,
+        )
+        .await;
         let _ = tx
             .send(match r {
                 Ok(()) => AgentEvent::Done,

@@ -3,8 +3,8 @@
 This is a Rust rewrite of RSCH. Typing `rsch` opens a full-screen terminal UI. Every capability is
 also exposed as a local REST API, and the UI and CLI are clients of that API.
 
-**Status: early.** It covers the core agent loop, six coding tools, five built-in plugin tools, the REST
-API and the TUI. It does not yet replace the Go version (`../cmd`, `../internal`); see
+**Status: early.** It covers the core agent loop, six coding tools, five built-in plugin tools, skills,
+approvals with diff previews, the REST API and the TUI. It does not yet replace the Go version (`../cmd`, `../internal`); see
 [What is not ported yet](#what-is-not-ported-yet).
 
 ## Build and run
@@ -25,6 +25,7 @@ RSCH picks the first available provider, in this order:
 | Setting | Provider |
 | --- | --- |
 | `RSCH_BASE_URL` + `RSCH_MODEL` (+ `RSCH_API_KEY`) | Any OpenAI-compatible endpoint (vLLM, llama.cpp, LiteLLM, Groq and others) |
+| `ANTHROPIC_API_KEY` (model: `RSCH_MODEL`, default `claude-sonnet-4-5`; `ANTHROPIC_BASE_URL` optional) | Anthropic, through the native Messages API |
 | `OPENAI_API_KEY` (model: `RSCH_MODEL`, default `gpt-4.1-mini`) | OpenAI |
 | `OPENROUTER_API_KEY` + `RSCH_MODEL` | OpenRouter |
 | nothing set | Local Ollama (`:11434`), then LM Studio (`:1234`), skipping embedding models |
@@ -41,27 +42,56 @@ RSCH picks the first available provider, in this order:
 | Ctrl+D, `/exit` | Quit |
 | PgUp, PgDn | Scroll the transcript |
 | ↑, ↓ | Step through input history |
-| `/mode ro`, `/mode write`, `/mode full` | Set the permission mode (shown in the header) |
+| `y` / `n` (or Esc) | Approve or decline the action shown in the approval dialog |
+| `/mode ro`, `/mode ask`, `/mode write`, `/mode full` | Set the permission mode (shown in the header). The UI starts in `ask` |
 | `/tools` | List tools and plugins |
 | `/new`, `/clear` | Start a new session, or clear the screen |
 
 The status line shows the prompt size and the output tokens reported by the provider.
 
-## Permissions
+## Permissions and approvals
 
-Each tool has a risk level, and the mode decides which levels may run. The default mode is
-**read-only**.
+Each tool has a risk level, and the mode decides what happens to a call. The UI starts in `ask`. Every
+other entry point (`exec`, `run`, the REST API) defaults to `read-only`.
 
 | Mode | read | write (`write_file`, `edit_file`) | exec (`bash`) |
 | --- | --- | --- | --- |
-| `read-only` | yes | no | no |
-| `workspace-write` | yes | yes | no |
-| `full` | yes | yes | yes |
+| `read-only` | runs | denied | denied |
+| `ask` | runs | asks you | asks you |
+| `workspace-write` | runs | runs | asks you |
+| `full` | runs | runs | runs |
 
-The agent receives a denied call as a tool error, so it can tell you what it needs. File paths are
-resolved against the workspace root. Paths that escape it, through `..`, absolute paths or symlinks, are
-refused. `bash` is **not sandboxed**. It runs with your user's rights and only has provider API keys
-removed from its environment. Use `full` mode only in workspaces where you accept that.
+When a call needs approval, the UI shows a dialog with a preview: a unified diff for `write_file` and
+`edit_file`, or the command line for `bash`. Press `y` to approve or `n` to decline. A declined call is
+reported to the model as declined, and it is told not to retry. An approval request that gets no answer
+within 10 minutes is declined. Without a way to ask (`rsch exec`, or a REST call with `?stream=false`), a call that
+needs approval is declined, so these paths fail closed.
+
+File paths are resolved against the workspace root. Paths that escape it, through `..`, absolute paths or
+symlinks, are refused. `bash` is **not sandboxed**. It runs with your user's rights and only has provider
+API keys removed from its environment. Approve commands only if you would run them yourself.
+
+## Project instructions
+
+If the workspace root has an `AGENTS.md` (or `AGENTS.override.md`, or `CLAUDE.md` as a fallback), the first
+one found is added to the system prompt, up to 32 KB. Only the workspace root is read.
+
+## Skills
+
+Skills follow the open [Agent Skills format](https://agentskills.io/specification): a folder with a
+`SKILL.md` that has `name` and `description` frontmatter. Only each skill's name and description go into
+the system prompt. The model loads the full instructions, and any file inside the skill folder, with the
+`skill` tool when a task matches. A folder `name` must match the skill's `name`. Invalid skills are
+skipped and reported by `rsch skills` and `/v1/info`.
+
+| Source | Location | Priority |
+| --- | --- | --- |
+| built-in | `code-review`, `debugging`, `commit-message`, `refactor` | lowest |
+| user | `~/.rsch/skills/<name>/SKILL.md` | |
+| project | `.claude/skills/`, `.agents/skills/`, `.rsch/skills/` under the workspace root | highest; later entries replace earlier ones of the same name |
+
+The `allowed-tools` field is read as part of the format but is not enforced. Skill scripts are not run
+automatically. The model can run them only through `bash`, which needs your approval.
 
 ## Built-in plugins
 
@@ -116,7 +146,8 @@ document, which is also served at `/v1/openapi.json`.
 | `POST /v1/tools/{name}/run` | Run one tool: `{"args":{…},"mode":"read-only"}` |
 | `POST /v1/sessions` | Create a session |
 | `GET /v1/sessions/{id}` | Session transcript |
-| `POST /v1/sessions/{id}/messages` | Run the agent: `{"content":"…","mode":"…"}`. Streams SSE events (`text`, `tool_call`, `tool_result`, `usage`, `notice`, `done`, `error`); add `?stream=false` for one JSON response |
+| `POST /v1/sessions/{id}/messages` | Run the agent: `{"content":"…","mode":"…"}`. Streams SSE events (`text`, `tool_call`, `tool_result`, `approval`, `usage`, `notice`, `done`, `error`); add `?stream=false` for one JSON response (calls that need approval are declined) |
+| `POST /v1/sessions/{id}/approvals/{approval_id}` | Answer an `approval` event: `{"approve":true}` |
 
 ```sh
 export RSCH_SERVER_TOKEN=$(openssl rand -hex 32)
@@ -129,6 +160,13 @@ curl -N -H "Authorization: Bearer $RSCH_SERVER_TOKEN" -H 'content-type: applicat
 
 Sessions are held in memory and are lost when the server stops.
 
+## Long sessions
+
+Before each model call, tool results older than the last eight messages are shortened (head and tail kept) once the
+history passes 300,000 bytes of text, roughly 75,000 tokens. Set `RSCH_CONTEXT_BYTES` to change that.
+This is deterministic and makes no model call. Recent messages are never touched, and the user is
+told when it happens. It does not summarise the conversation.
+
 ## Loop guard
 
 Small local models often get stuck. The guard checks each batch of tool calls for three patterns: the
@@ -140,7 +178,7 @@ at 40 steps.
 
 | Crate | Contents |
 | --- | --- |
-| `crates/core` | Message types, provider trait (OpenAI-compatible and mock), tool registry, permission modes, path confinement, built-in tools, loop guard, agent loop |
+| `crates/core` | Message types, providers (OpenAI-compatible, Anthropic, mock), tool registry, permission modes and approvals, path confinement, built-in tools, diffs, skills, `AGENTS.md` loading, context shortening, loop guard, agent loop |
 | `crates/plugins` | `graph`, `rea`, `todos`, `loc`, `project_info` |
 | `crates/server` | axum REST and SSE server, bearer auth, OpenAPI document, typed client |
 | `crates/tui` | ratatui interface (REST client only) |
@@ -150,14 +188,17 @@ at 40 steps.
 
 The Go version also has the following. None of it exists in this Rust tree yet:
 
-- **Providers:** native Anthropic, Gemini, Bedrock, Vertex AI, Azure and Copilot, and Sign in with ChatGPT.
-- **Execution:** OS sandboxing (Linux and macOS Seatbelt), an interactive per-call approval dialog, and checkpoints and restore.
-- **Context and storage:** persistent sessions (SQLite), the token optimiser and compaction, and an MCP client and server.
-- **Editor and project integration:** LSP integration, hooks, skills, steering, memory and `AGENTS.md` loading.
+- **Providers:** native Gemini, Bedrock, Vertex AI, Azure and Copilot, and Sign in with ChatGPT. The Anthropic provider is tested only against the documented request and response format, not a live account.
+- **Execution:** OS sandboxing (Linux and macOS Seatbelt) and checkpoints and restore.
+- **Context and storage:** persistent sessions (SQLite), summarising long histories, and an MCP client and server.
+- **Editor and project integration:** LSP integration, hooks, steering and memory. `AGENTS.md` is read only from the workspace root, not from nested folders.
 - **Commands:** the `git smart-commit` and `pr` commands, and the inspection commands (`analyze`, `security`, `dependencies` and the rest).
 
 ## Tests
 
-`cargo test` runs 29 tests, covering path confinement and symlink escape, permission gating, edit
-exactness, every loop-guard pattern, the agent loop through the mock provider, graph building and
-queries, asar, strings and ELF parsing, and REST auth, SSE streaming and error codes.
+`cargo test` runs 48 tests, covering path confinement and symlink escape, the permission table, approvals
+(approved, declined and fail-closed), diff previews, edit exactness, every loop-guard pattern, context
+shortening, skill validation and loading, `AGENTS.md` loading, Anthropic request and response conversion,
+the agent loop through the mock provider, graph building and queries, asar, strings and ELF parsing, and
+REST auth, SSE streaming, approvals over REST and error codes. The UI itself is checked by hand in a
+pseudo-terminal, not by automated tests.

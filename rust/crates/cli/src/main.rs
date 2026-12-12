@@ -29,6 +29,8 @@ struct Cli {
 #[derive(Clone, Copy, ValueEnum)]
 enum ModeArg {
     ReadOnly,
+    /// Ask before every write or command (declined automatically by `exec`, which has nobody to ask)
+    Ask,
     WorkspaceWrite,
     Full,
 }
@@ -37,6 +39,7 @@ impl From<ModeArg> for Mode {
     fn from(m: ModeArg) -> Mode {
         match m {
             ModeArg::ReadOnly => Mode::ReadOnly,
+            ModeArg::Ask => Mode::Ask,
             ModeArg::WorkspaceWrite => Mode::WorkspaceWrite,
             ModeArg::Full => Mode::Full,
         }
@@ -65,6 +68,8 @@ enum Cmd {
     Graph { action: String, rest: Vec<String> },
     /// Reverse-engineering helper: inspect | strings | asar_list <path>
     Rea { action: String, path: String },
+    /// List skills (built-in, user and project) and any that failed validation
+    Skills,
     /// Show provider, workspace and server status
     Doctor,
     /// Print the OpenAPI document of the REST API
@@ -130,8 +135,17 @@ async fn real_main() -> Result<()> {
             let (client, _s, _h) = start_embedded(&root).await?;
             let sid = client.create_session().await?;
             let mut failed: Option<String> = None;
+            let answerer = client.clone();
             client
                 .stream_message(&sid, &text, mode, |ev| {
+                    if let AgentEvent::Approval { id, name, .. } = &ev {
+                        // exec is non-interactive: decline anything that needs approval (fail closed).
+                        eprintln!("[declined] {name} needs approval; use --mode full to allow it unattended");
+                        let (c, sid, id) = (answerer.clone(), sid.clone(), id.clone());
+                        tokio::spawn(async move {
+                            let _ = c.answer_approval(&sid, &id, false).await;
+                        });
+                    }
                     if json {
                         println!("{}", serde_json::to_string(&ev).unwrap_or_default());
                     } else {
@@ -214,6 +228,21 @@ async fn real_main() -> Result<()> {
                 Mode::ReadOnly,
             )
             .await
+        }
+        Some(Cmd::Skills) => {
+            let (skills, problems) = rsch_core::skills::discover(&root);
+            for s in &skills {
+                println!(
+                    "{:<16} {:<9} {}",
+                    s.name,
+                    s.source,
+                    s.description.chars().take(90).collect::<String>()
+                );
+            }
+            for p in &problems {
+                eprintln!("invalid skill: {p}");
+            }
+            Ok(())
         }
         Some(Cmd::Doctor) => {
             let (client, state, _h) = start_embedded(&root).await?;

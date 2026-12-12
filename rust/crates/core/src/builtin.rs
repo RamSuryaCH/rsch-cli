@@ -172,6 +172,21 @@ impl Tool for WriteFile {
         tokio::fs::write(&p, content).await?;
         Ok(format!("wrote {} bytes to {}", content.len(), ctx.rel(&p)))
     }
+    fn preview(&self, ctx: &ToolContext, args: &Value) -> Option<String> {
+        let path = args.get("path")?.as_str()?;
+        let new = args.get("content")?.as_str()?;
+        let p = match ctx.resolve(path) {
+            Ok(p) => p,
+            Err(e) => return Some(format!("will fail: {e}")),
+        };
+        let old = std::fs::read_to_string(&p).unwrap_or_default();
+        let label = if p.exists() { "overwrite" } else { "create" };
+        Some(format!(
+            "{label} {}\n{}",
+            ctx.rel(&p),
+            crate::diff::unified(&ctx.rel(&p), &old, new, 120)
+        ))
+    }
 }
 
 struct EditFile;
@@ -200,6 +215,31 @@ impl Tool for EditFile {
             }
             n => bail!("'old' matches {n} places; add surrounding context to make it unique"),
         }
+    }
+    fn preview(&self, ctx: &ToolContext, args: &Value) -> Option<String> {
+        let (path, old, new) = (
+            args.get("path")?.as_str()?,
+            args.get("old")?.as_str()?,
+            args.get("new")?.as_str()?,
+        );
+        let p = match ctx.resolve(path) {
+            Ok(p) => p,
+            Err(e) => return Some(format!("will fail: {e}")),
+        };
+        let Ok(text) = std::fs::read_to_string(&p) else {
+            return Some(format!("will fail: cannot read {path}"));
+        };
+        if old.is_empty() || text.matches(old).count() != 1 {
+            return Some(format!(
+                "will fail: 'old' must match exactly once in {path}"
+            ));
+        }
+        Some(crate::diff::unified(
+            &ctx.rel(&p),
+            &text,
+            &text.replacen(old, new, 1),
+            120,
+        ))
     }
 }
 
@@ -251,6 +291,13 @@ impl Tool for Bash {
             out.status.code().map_or("signal".into(), |c| c.to_string())
         ));
         Ok(s)
+    }
+    fn preview(&self, ctx: &ToolContext, args: &Value) -> Option<String> {
+        Some(format!(
+            "$ {}\n(in {}; not sandboxed)",
+            args.get("command")?.as_str()?,
+            ctx.root.display()
+        ))
     }
 }
 
@@ -310,6 +357,52 @@ mod tests {
             .execute(&ctx, Mode::ReadOnly, "read_file", json!({"path":"a.txt"}))
             .await;
         assert_eq!(read.output, "1\tone 2 one");
+        let ask = r
+            .execute(
+                &ctx,
+                Mode::Ask,
+                "write_file",
+                json!({"path":"b.txt","content":"x"}),
+            )
+            .await;
+        assert!(!ask.ok && ask.output.contains("approval"));
+        assert!(!d.path().join("b.txt").exists());
+    }
+
+    #[test]
+    fn previews_show_diffs() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::write(d.path().join("a.txt"), "alpha\nbeta\n").unwrap();
+        let ctx = ToolContext::new(d.path()).unwrap();
+        let r = reg();
+        let e = r
+            .preview(
+                &ctx,
+                "edit_file",
+                &json!({"path":"a.txt","old":"beta","new":"gamma"}),
+            )
+            .unwrap();
+        assert!(e.contains("-beta") && e.contains("+gamma"));
+        let w = r
+            .preview(
+                &ctx,
+                "write_file",
+                &json!({"path":"new.txt","content":"hi\n"}),
+            )
+            .unwrap();
+        assert!(w.starts_with("create new.txt") && w.contains("+hi"));
+        let bad = r
+            .preview(
+                &ctx,
+                "edit_file",
+                &json!({"path":"a.txt","old":"zzz","new":"y"}),
+            )
+            .unwrap();
+        assert!(bad.starts_with("will fail"));
+        assert!(r
+            .preview(&ctx, "bash", &json!({"command":"ls"}))
+            .unwrap()
+            .starts_with("$ ls"));
     }
 
     #[tokio::test]
