@@ -5,42 +5,30 @@ description: Build, configure, diagnose, and run RSCH for the first time.
 
 # Getting started
 
-The source checkout requires Go 1.26 or newer.
+The source checkout needs a recent stable Rust toolchain.
 
 ```sh
-go build ./...
-go test ./...
-go run . --version
-go run . doctor --json
+cargo build --release          # binary: target/release/rsch
+cargo test --workspace
+cargo run -p rsch -- --version
+cargo run -p rsch -- doctor
 ```
 
-Configure a supported provider with its documented environment variable, such
-as `OPENAI_API_KEY`, rather than placing a key on the command line. If multiple
-providers are configured, choose the coder model explicitly in `rsch.json`.
-Validate configuration before starting model work:
+Configure a model provider with its documented environment variable, such as `OPENAI_API_KEY` or
+`ANTHROPIC_API_KEY`, rather than placing a key on the command line. `RSCH_MODEL` chooses the model. With no
+key set, RSCH uses a local Ollama or LM Studio server if one is running. `rsch doctor` shows which provider
+was found and exits with status 2 if none was.
+
+Open the UI only from an interactive terminal:
 
 ```sh
-go run . config validate
-go run . config hierarchy --json
+cargo run -p rsch
 ```
 
-Run the TUI only from an interactive terminal:
+For automation, pass a prompt and choose the permission mode explicitly. `exec` has nobody to ask, so any
+action that needs approval is declined:
 
 ```sh
-go run .
+cargo run -p rsch -- exec "Explain the request path"
+cargo run -p rsch -- exec --json --mode workspace-write "Fix the typo in README.md"
 ```
-
-For automation, provide a prompt explicitly or through bounded stdin and opt
-into JSON output:
-
-```sh
-go run . --prompt "Explain the request path" --output-format json --no-input
-printf '%s\n' "Explain the request path" | go run . --output-format json
-```
-
-Prompt mode may execute tools, but non-interactive approvals are denied by
-default. `--auto-approve` and its `--yes` alias authorize unattended permission
-requests and must only be used after explicit user approval.
-
-This guide is not automatically installed into the runtime `rsch skill`
-catalog. Use `rsch skill --help` to inspect that separate feature.

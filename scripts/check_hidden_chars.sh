@@ -1,12 +1,12 @@
 #!/bin/bash
 
-# Script to check for hidden/invisible characters in Go files
+# Script to check for hidden/invisible characters in Rust and Markdown files
 # This helps detect potential prompt injection attempts
 
-echo "Checking Go files for hidden characters..."
+echo "Checking Rust and Markdown files for hidden characters..."
 
-# Find all Go files in the repository
-go_files=$(find . -name "*.go" -type f)
+# Find all Rust and Markdown files in the repository
+go_files=$(find . \( -name "*.rs" -o -name "*.md" \) -type f -not -path "./target/*" -not -path "./.git/*")
 
 # Counter for files with hidden characters
 files_with_hidden=0
@@ -33,7 +33,7 @@ for file in $go_files; do
 done
 
 if [ $files_with_hidden -eq 0 ]; then
-  echo "No hidden characters found in any Go files."
+  echo "No hidden characters found in any Rust and Markdown files."
 else
   echo "Found hidden characters in $files_with_hidden Go file(s)."
 fi

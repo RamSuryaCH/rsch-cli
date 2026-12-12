@@ -1,25 +1,23 @@
-.PHONY: build install test
-
-VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
-LDFLAGS := -s -w -X github.com/RamSuryaCH/rsch-cli/internal/version.Version=$(VERSION)
+.PHONY: build install test lint fmt check
 
 build:
-	go build -trimpath -ldflags "$(LDFLAGS)" -o rsch ./cmd/rsch
+	cargo build --release
 
-# Installs `rsch` into $(go env GOBIN) or $(go env GOPATH)/bin, which should be on PATH.
+# Installs `rsch` into ~/.cargo/bin, which should be on PATH.
 install:
-	go install -trimpath -ldflags "$(LDFLAGS)" ./cmd/rsch
+	cargo install --path crates/cli --locked
 
 test:
-	go test ./...
+	cargo test --workspace
 
-# Rust rewrite (see rust/README.md).
-.PHONY: rust-build rust-install rust-test
-rust-build:
-	cd rust && cargo build --release
+lint:
+	cargo clippy --workspace --all-targets -- -D warnings
 
-rust-install:
-	cargo install --path rust/crates/cli
+fmt:
+	cargo fmt --all
 
-rust-test:
-	cd rust && cargo test && cargo clippy --all-targets -- -D warnings
+# What CI runs.
+check:
+	cargo fmt --all -- --check
+	cargo clippy --workspace --all-targets -- -D warnings
+	cargo test --workspace

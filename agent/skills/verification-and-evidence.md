@@ -1,38 +1,32 @@
 ---
 name: rsch-verification-and-evidence
-description: Run RSCH verification and interpret persisted evidence without overstating results.
+description: Verify changes with the project's own checks and report only what was observed.
 ---
 
 # Verification and evidence
 
-Use native Go checks for source changes, starting narrow and expanding when
-appropriate:
+Run the project's checks for source changes, starting narrow and expanding when appropriate:
 
 ```sh
-gofmt -w path/to/changed.go
-go test ./path/to/changed/package
-go test ./...
-go vet ./...
+cargo fmt --all
+cargo test -p <changed-crate>
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
 ```
 
-Use RSCH's evidence layer separately:
+`make check` runs the same formatting, lint and test steps CI runs.
+
+Review what changed before reporting it:
 
 ```sh
-rsch verify --json
-rsch verify --ci --json
-rsch verify --gate git --json
-rsch verify --gate webdriver --json
-rsch evidence --json
-rsch replay <task-id> --json
-rsch recover <task-id> --json
+rsch run git_status
+rsch run git_diff
 ```
 
-`verify --ci` uses stable failure status for incomplete verification.
-`verify --gate webdriver` requires a configured WebDriver endpoint and reports
-unavailable capability as not ready. `recover` creates an inspection summary;
-it does not re-execute recorded actions.
+If you saved a checkpoint, `rsch checkpoint plan <id>` shows the difference from the saved state without
+changing anything.
 
-Treat only observed command results as evidence. Record the command, scope,
-environment, exit status, and relevant output. A model response, a generated
-plan, or the presence of an evidence record is not by itself proof that tests
-or acceptance criteria passed.
+Treat only observed command results as evidence. Record the command, scope, environment, exit status and
+relevant output. A model response or a generated plan is not proof that tests or acceptance criteria passed.
+Some tests skip themselves when `git`, `python3` or `bwrap` is missing or unusable, so say so when you rely on
+one of them. A skipped test is not a pass.
