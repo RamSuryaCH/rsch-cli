@@ -1,39 +1,33 @@
 ---
 name: rsch-safe-automation
-description: Automate RSCH while preserving explicit approval and machine-readable evidence.
+description: Automate RSCH while preserving explicit approval and a way back.
 ---
 
 # Safe automation
 
-Use `--no-input` for a headless invocation that must not enter the TUI. For
-prompt output, select `--output-format json`; for subcommands, use their local
-`--json` or `--format json` flag only when help advertises it.
+Use `rsch exec` for headless runs. It never opens the UI. Choose the permission mode explicitly with
+`--mode`. For machine-readable output use `rsch exec --json`, which prints one JSON event per line.
 
-Process-level failures emit a JSON object to stderr with `error`, `code`,
-`message`, and `suggestion`. Current exit behavior is:
+Exit codes: `0` success, `1` command failure (the message is on stderr as `rsch: <message>`), `2` a usage
+error, or `doctor` finding no model provider. Keep stdout and stderr separate in automation.
 
-- `0`: success;
-- `1`: command failure;
-- `2`: recognized usage or argument error;
-- `130`: interrupt or cancellation.
+Permission modes:
 
-Do not assume every successful command emits JSON, and keep stdout and stderr
-separate in automation.
+- `read-only` (default for everything except the UI): reads run, writes and commands are denied.
+- `ask`: writes and commands need approval. `exec` has nobody to ask, so it declines them.
+- `workspace-write`: file edits run, commands need approval.
+- `full`: everything runs without asking. Only use it when the user has said so.
 
 Safety-sensitive operations:
 
-- Prompt tool use is denied by default in non-interactive mode. Never infer
-  permission to add `--auto-approve` or `--yes`.
-- `rsch checkpoint restore <id>` prints a plan and fails until rerun with
-  `--approve`.
-- `rsch git smart-commit` previews unless `--commit` is supplied.
-- `rsch git pr` previews unless `--create` is supplied.
-- Removal commands such as `sessions delete`, `memory remove`, `mcp remove`,
-  `plugin remove`, and `skill remove` do not consistently prompt. Obtain user
-  confirmation first.
-- `rsch recover <task-id>` is inspection-only and does not replay actions.
-- Server mutation policies that require approval fail closed; a request header
-  cannot self-approve them.
+- `rsch checkpoint restore <id>` prints a plan and fails until rerun with `--approve`.
+- `rsch git smart-commit` previews unless `--commit` is given. It refuses likely secrets and sensitive files.
+- `rsch git pr` previews unless `--create` is given. It never pushes.
+- `rsch sessions delete <id>` removes data immediately. Get the user's confirmation first.
+- Repository-supplied MCP config (`.mcp.json`, `.rsch/mcp.json`) is ignored, and repository tool manifests
+  always ask, unless the user set `RSCH_TRUST_PROJECT=1`. Do not set it yourself.
+- Over REST, approvals are answered only through `POST /v1/sessions/{id}/approvals/{approval_id}`, and a
+  restore needs `{"approve":true}` in the body.
 
-Prefer bounded queries (`--limit`, `--budget`) and retain the exit status,
-stderr envelope, and produced evidence identifiers for auditing.
+Prefer bounded queries (`--limit`, `offset`/`limit` on `read_file`) and keep the exit status and any
+checkpoint ids for auditing.
