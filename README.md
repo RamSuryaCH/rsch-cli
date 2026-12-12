@@ -21,6 +21,32 @@ rsch                             # open the UI in the current directory
 
 `make check` runs the same formatting, lint and test steps CI runs.
 
+### Install a release (when one is published)
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/RamSuryaCH/rsch-cli/main/scripts/install.sh | sh
+```
+
+This installs the latest published release to `~/.local/bin` (set `RSCH_INSTALL_DIR` to change it, or
+`RSCH_VERSION` to pick one). It supports Linux x86_64, macOS on Apple silicon and macOS on Intel. It checks
+the archive against the SHA-256 file published next to it, which catches a damaged download but does not
+prove who built it. **No release has been published yet**, so for now build from source as above.
+
+### Making a release
+
+Set the version in `Cargo.toml`, merge it, then push a tag that matches it exactly:
+
+```sh
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+The `release` workflow checks that the tag matches `Cargo.toml`, runs the format, lint and test checks,
+builds the three binaries, and creates a **draft** GitHub release with the archives and a `SHA256SUMS`
+file. Nothing is public until you review the draft and publish it. `scripts/package.sh` and
+`scripts/install.sh` are tested by `scripts/test_release.sh`. The workflow itself has not run yet, because
+GitHub Actions is currently locked on this account by a billing issue. Expect to fix small problems on its
+first run.
+
 ## Model providers
 
 RSCH picks the first available provider, in this order:
@@ -338,8 +364,8 @@ exists. These parts of the Go program have **no Rust equivalent yet**:
   `architecture`, `verify`, `evidence`, `replay` and the rest), goals, specs and workflows, and the
   Go `git` helpers other than `smart-commit` and `pr`. `checkpoint` is ported, but the Go checkpoint's
   session, goal, task and agent metadata and `fork` experiments are not.
-- **Distribution:** there is no release pipeline, installer or Homebrew formula yet. Install from source.
-  The Go release workflow and installer were removed with the Go code.
+- **Distribution:** a release workflow and installer exist but have never run against GitHub, and no
+  release is published. There is no Homebrew formula, no Linux arm64 build, and no Windows build.
 - **Windows:** the code has never been run on Windows. CI builds it there as an experiment, and it is
   allowed to fail.
 

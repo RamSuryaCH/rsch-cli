@@ -69,6 +69,7 @@ cargo run -p rsch -- skills
 cargo run -p rsch -- openapi
 sh scripts/check-agent-assets.sh
 bash scripts/check_hidden_chars.sh
+bash scripts/test_release.sh     # needs target/release/rsch; tests packaging and the installer
 ```
 
 See `agent/brief.md`, `agent/rules/` and `agent/skills/` for short guidance for AI clients.

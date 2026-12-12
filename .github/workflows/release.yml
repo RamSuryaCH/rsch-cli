@@ -1,0 +1,131 @@
+name: release
+
+# Pushing a tag like v0.2.0 builds binaries and creates a DRAFT GitHub release.
+# Nothing is public until someone reviews the draft and clicks Publish.
+on:
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  verify:
+    name: Verify the tag and run the checks
+    runs-on: ubuntu-22.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4.2.2
+
+      - name: Check that the tag matches Cargo.toml
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version=$(grep -m1 '^version *=' Cargo.toml | sed 's/.*"\(.*\)".*/\1/')
+          [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]] || { echo "bad version in Cargo.toml: ${version}"; exit 1; }
+          if [[ "${TAG}" != "v${version}" ]]; then
+            echo "tag ${TAG} does not match Cargo.toml version ${version}. Bump the version, or tag v${version}."
+            exit 1
+          fi
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+
+      - name: Format, lint and test
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --workspace --all-targets -- -D warnings
+          cargo test --workspace
+
+  build:
+    name: Build ${{ matrix.label }}
+    needs: verify
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          # ubuntu-22.04 keeps the glibc requirement low enough for most current Linux systems.
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            label: linux-x86_64
+          - os: macos-14
+            target: aarch64-apple-darwin
+            label: macos-aarch64
+          # Cross-compiled on the Apple silicon runner, so it is built but not run here.
+          - os: macos-14
+            target: x86_64-apple-darwin
+            label: macos-x86_64
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4.2.2
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --target ${{ matrix.target }}
+          rustup default stable
+
+      - name: Build
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Smoke test
+        if: matrix.label != 'macos-x86_64'
+        run: |
+          bin=target/${{ matrix.target }}/release/rsch
+          "${bin}" --version
+          "${bin}" tools > /dev/null
+
+      - name: Package
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: bash scripts/package.sh "target/${{ matrix.target }}/release/rsch" "${VERSION}" "${{ matrix.label }}" dist
+
+      - name: Upload archive
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: rsch-${{ matrix.label }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  draft-release:
+    name: Create the draft release
+    needs: [verify, build]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download archives
+        uses: actions/download-artifact@v4.3.0
+        with:
+          pattern: rsch-*
+          path: dist
+          merge-multiple: true
+
+      - name: Combine checksums
+        working-directory: dist
+        run: cat ./*.sha256 > SHA256SUMS && cat SHA256SUMS
+
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "${TAG}" dist/*.tar.gz dist/SHA256SUMS \
+            --repo "${GITHUB_REPOSITORY}" --verify-tag --draft --generate-notes \
+            --title "${TAG}"

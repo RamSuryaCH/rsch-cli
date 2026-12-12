@@ -71,6 +71,9 @@ jobs:
           ./target/release/rsch tools
           ./target/release/rsch openapi > /dev/null
 
+      - name: Test the packaging and install scripts
+        run: bash scripts/test_release.sh target/release/rsch
+
       - name: Upload binary
         uses: actions/upload-artifact@v4.6.2
         with:
