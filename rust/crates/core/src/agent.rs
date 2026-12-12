@@ -1,5 +1,6 @@
 //! The agent loop: ask the model, run tool calls under a permission mode, feed results back.
 
+use crate::checkpoint::WriteRecorder;
 use crate::guard::{LoopGuard, Verdict};
 use crate::provider::Provider;
 use crate::tool::{denial, Decision, Mode, ToolContext, ToolRegistry};
@@ -77,17 +78,57 @@ fn context_budget() -> usize {
         .unwrap_or(DEFAULT_CONTEXT_BYTES)
 }
 
+/// Run an already-permitted tool call, saving a checkpoint of any files it will change first.
+/// If the checkpoint cannot be saved the call is refused, so a change is never made without a way back.
+async fn run_checked(
+    tools: &ToolRegistry,
+    ctx: &ToolContext,
+    recorder: Option<&dyn WriteRecorder>,
+    name: &str,
+    args: Value,
+) -> crate::tool::ToolOutcome {
+    if let Some(r) = recorder {
+        let paths = tools.touches(ctx, name, &args);
+        if !paths.is_empty() {
+            if let Err(e) = r.before_write(&paths) {
+                return crate::tool::ToolOutcome {
+                    ok: false,
+                    output: format!("refused: could not save a checkpoint of the file first ({e}). Nothing was changed."),
+                };
+            }
+        }
+    }
+    tools.execute_approved(ctx, name, args).await
+}
+
+/// Everything a turn needs besides the conversation itself.
+#[derive(Clone, Copy)]
+pub struct TurnEnv<'a> {
+    pub provider: &'a dyn Provider,
+    pub tools: &'a ToolRegistry,
+    pub ctx: &'a ToolContext,
+    pub mode: Mode,
+    /// Asks the user about calls that need approval. Without one, those calls are declined.
+    pub approver: Option<&'a dyn Approver>,
+    /// Saves files before they change so the change can be undone.
+    pub recorder: Option<&'a dyn WriteRecorder>,
+}
+
 /// Run one user turn to completion. `history` must already end with the user message.
 /// Returns early (without error) if the event receiver is dropped, which is how a client cancels.
 pub async fn run_turn(
-    provider: &dyn Provider,
-    tools: &ToolRegistry,
-    ctx: &ToolContext,
-    mode: Mode,
-    approver: Option<&dyn Approver>,
+    env: &TurnEnv<'_>,
     history: &mut Vec<Message>,
     tx: &Sender<AgentEvent>,
 ) -> Result<()> {
+    let TurnEnv {
+        provider,
+        tools,
+        ctx,
+        mode,
+        approver,
+        recorder,
+    } = *env;
     let specs = tools.specs();
     let mut guard = LoopGuard::new();
     let budget = context_budget();
@@ -144,9 +185,7 @@ pub async fn run_turn(
                 },
                 Some(spec) => match mode.decide(spec.risk) {
                     Decision::Allow => {
-                        tools
-                            .execute_approved(ctx, &call.name, call.arguments.clone())
-                            .await
+                        run_checked(tools, ctx, recorder, &call.name, call.arguments.clone()).await
                     }
                     Decision::Ask => {
                         let approved = match approver {
@@ -162,8 +201,7 @@ pub async fn run_turn(
                             None => false,
                         };
                         if approved {
-                            tools
-                                .execute_approved(ctx, &call.name, call.arguments.clone())
+                            run_checked(tools, ctx, recorder, &call.name, call.arguments.clone())
                                 .await
                         } else if approver.is_some() {
                             crate::tool::ToolOutcome {
@@ -255,11 +293,14 @@ mod tests {
         let (tx, mut rx) = mpsc::channel(64);
         let mut hist = vec![Message::system(SYSTEM_PROMPT), Message::user(prompt)];
         run_turn(
-            &Mock { reply: "hi".into() },
-            &reg,
-            &ctx,
-            mode,
-            approver,
+            &TurnEnv {
+                provider: &Mock { reply: "hi".into() },
+                tools: &reg,
+                ctx: &ctx,
+                mode,
+                approver,
+                recorder: None,
+            },
             &mut hist,
             &tx,
         )
@@ -352,5 +393,88 @@ mod tests {
         )
         .await;
         assert!(ev.iter().any(|e| matches!(e, AgentEvent::Approval { .. })));
+    }
+
+    struct Failing;
+    impl WriteRecorder for Failing {
+        fn before_write(&self, _p: &[std::path::PathBuf]) -> Result<(), String> {
+            Err("disk full".into())
+        }
+    }
+
+    async fn turn_with(
+        recorder: &dyn WriteRecorder,
+        prompt: &str,
+        d: &std::path::Path,
+    ) -> Vec<AgentEvent> {
+        let ctx = ToolContext::new(d).unwrap();
+        let mut reg = ToolRegistry::new();
+        register_builtin(&mut reg);
+        let (tx, mut rx) = mpsc::channel(64);
+        let mut hist = vec![Message::system(SYSTEM_PROMPT), Message::user(prompt)];
+        run_turn(
+            &TurnEnv {
+                provider: &Mock { reply: "hi".into() },
+                tools: &reg,
+                ctx: &ctx,
+                mode: Mode::Full,
+                approver: None,
+                recorder: Some(recorder),
+            },
+            &mut hist,
+            &tx,
+        )
+        .await
+        .unwrap();
+        drop(tx);
+        let mut v = vec![];
+        while let Some(e) = rx.recv().await {
+            v.push(e);
+        }
+        v
+    }
+
+    #[tokio::test]
+    async fn a_write_is_refused_when_its_checkpoint_cannot_be_saved() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::write(d.path().join("a.txt"), "keep me\n").unwrap();
+        let ev = turn_with(
+            &Failing,
+            r#"tool:write_file {"path":"a.txt","content":"clobbered"}"#,
+            d.path(),
+        )
+        .await;
+        assert!(ev.iter().any(|e| matches!(e, AgentEvent::ToolResult { ok: false, output, .. } if output.contains("refused") && output.contains("disk full"))));
+        assert_eq!(
+            std::fs::read_to_string(d.path().join("a.txt")).unwrap(),
+            "keep me\n"
+        );
+    }
+
+    #[tokio::test]
+    async fn edits_are_checkpointed_and_reads_are_not() {
+        use crate::checkpoint::{CheckpointStore, TurnRecorder};
+        let (ws, data) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        std::fs::write(ws.path().join("a.txt"), "before\n").unwrap();
+        let store =
+            std::sync::Arc::new(CheckpointStore::at(data.path().join("cp"), ws.path()).unwrap());
+        let rec = TurnRecorder::new(store.clone(), "33333333-3333-4333-8333-333333333333", 1);
+        turn_with(&rec, r#"tool:read_file {"path":"a.txt"}"#, ws.path()).await;
+        assert!(store.list().is_empty(), "reading creates no checkpoint");
+        turn_with(
+            &rec,
+            r#"tool:edit_file {"path":"a.txt","old":"before","new":"after"}"#,
+            ws.path(),
+        )
+        .await;
+        assert_eq!(
+            std::fs::read_to_string(ws.path().join("a.txt")).unwrap(),
+            "after\n"
+        );
+        store.restore(rec.id(), true).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(ws.path().join("a.txt")).unwrap(),
+            "before\n"
+        );
     }
 }

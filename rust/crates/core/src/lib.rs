@@ -3,6 +3,7 @@
 pub mod agent;
 pub mod anthropic;
 pub mod builtin;
+pub mod checkpoint;
 pub mod compact;
 pub mod diff;
 pub mod guard;
@@ -14,7 +15,7 @@ pub mod store;
 pub mod tool;
 pub mod types;
 
-pub use agent::{run_turn, AgentEvent, ApprovalRequest, Approver, SYSTEM_PROMPT};
+pub use agent::{run_turn, AgentEvent, ApprovalRequest, Approver, TurnEnv, SYSTEM_PROMPT};
 pub use guard::{LoopGuard, Verdict};
 pub use provider::{detect_provider, Provider};
 pub use tool::{Decision, Mode, Risk, Tool, ToolContext, ToolOutcome, ToolRegistry};

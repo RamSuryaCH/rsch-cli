@@ -79,6 +79,38 @@ impl Client {
             .map(|_| ())
     }
 
+    pub async fn list_checkpoints(&self, session: Option<&str>) -> Result<Vec<Value>> {
+        let mut r = self.http.get(self.url("/v1/checkpoints"));
+        if let Some(s) = session {
+            r = r.query(&[("session", s)]);
+        }
+        let v = self.json(r).await?;
+        Ok(v["checkpoints"].as_array().cloned().unwrap_or_default())
+    }
+    pub async fn create_checkpoint(&self, id: &str, paths: &[String], note: &str) -> Result<Value> {
+        self.json(
+            self.http
+                .post(self.url("/v1/checkpoints"))
+                .json(&json!({"id":id,"paths":paths,"note":note})),
+        )
+        .await
+    }
+    pub async fn checkpoint_plan(&self, id: &str) -> Result<Value> {
+        self.json(
+            self.http
+                .get(self.url(&format!("/v1/checkpoints/{id}/plan"))),
+        )
+        .await
+    }
+    pub async fn restore_checkpoint(&self, id: &str, approve: bool) -> Result<Value> {
+        self.json(
+            self.http
+                .post(self.url(&format!("/v1/checkpoints/{id}/restore")))
+                .json(&json!({"approve":approve})),
+        )
+        .await
+    }
+
     /// Answer a pending approval request. Returns an error if it already timed out or was cancelled.
     pub async fn answer_approval(
         &self,

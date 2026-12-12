@@ -9,6 +9,7 @@
 pub mod custom;
 pub mod devtools;
 pub mod git;
+pub mod gitflow;
 pub mod graph;
 pub mod mcp;
 pub mod rea;

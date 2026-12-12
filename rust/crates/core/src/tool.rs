@@ -137,6 +137,10 @@ impl ToolContext {
 pub trait Tool: Send + Sync {
     fn spec(&self) -> ToolSpec;
     async fn run(&self, ctx: &ToolContext, args: Value) -> Result<String>;
+    /// Files this call will change, so they can be checkpointed first. Empty for tools that do not edit files.
+    fn touches(&self, _ctx: &ToolContext, _args: &Value) -> Vec<PathBuf> {
+        vec![]
+    }
     /// What the call would do, shown to the user before approval (for example a diff).
     fn preview(&self, _ctx: &ToolContext, _args: &Value) -> Option<String> {
         None
@@ -173,6 +177,13 @@ impl ToolRegistry {
 
     pub fn spec_of(&self, name: &str) -> Option<ToolSpec> {
         self.tools.get(name).map(|t| t.spec())
+    }
+
+    pub fn touches(&self, ctx: &ToolContext, name: &str, args: &Value) -> Vec<PathBuf> {
+        self.tools
+            .get(name)
+            .map(|t| t.touches(ctx, args))
+            .unwrap_or_default()
     }
 
     pub fn preview(&self, ctx: &ToolContext, name: &str, args: &Value) -> Option<String> {

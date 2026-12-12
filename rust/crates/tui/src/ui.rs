@@ -133,9 +133,20 @@ fn draw_approval(f: &mut Frame, area: Rect, a: &crate::app::Approval) {
     let w = area.width.saturating_sub(6).clamp(20, 110);
     let max_h = area.height.saturating_sub(4).clamp(8, 30);
     let mut lines: Vec<Line> = vec![Line::from(vec![
-        Span::styled("Run ", Style::new().add_modifier(Modifier::BOLD)),
         Span::styled(
-            a.name.clone(),
+            if a.rewind.is_some() {
+                "Restore files from checkpoint"
+            } else {
+                "Run "
+            },
+            Style::new().add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(
+            if a.rewind.is_some() {
+                String::new()
+            } else {
+                a.name.clone()
+            },
             Style::new().fg(Color::Yellow).add_modifier(Modifier::BOLD),
         ),
         Span::raw("?"),

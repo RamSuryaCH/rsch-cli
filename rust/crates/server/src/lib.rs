@@ -17,11 +17,12 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use futures_util::StreamExt;
 use rsch_core::builtin::register_builtin;
+use rsch_core::checkpoint::{CheckpointStore, TurnRecorder, WriteRecorder};
 use rsch_core::skills::{self, SkillTool};
 use rsch_core::store::{self, SessionStore, StoredSession};
 use rsch_core::{
     detect_provider, run_turn, AgentEvent, ApprovalRequest, Approver, Message, Mode, Provider,
-    ToolContext, ToolRegistry,
+    ToolContext, ToolRegistry, TurnEnv,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -138,6 +139,7 @@ pub struct AppState {
     pub mcp_connected: Arc<Vec<(String, usize)>>,
     pub ctx: ToolContext,
     store: Option<SessionStore>,
+    checkpoints: Option<Arc<CheckpointStore>>,
     token: Arc<String>,
     sessions: Arc<Mutex<HashMap<String, Arc<Session>>>>,
 }
@@ -152,7 +154,8 @@ impl AppState {
         };
         let s = Self::build(root, token, provider, provider_error, true).await?;
         let store = SessionStore::for_workspace(&s.ctx.root);
-        Ok(s.with_store(store))
+        let checkpoints = CheckpointStore::for_workspace(&s.ctx.root);
+        Ok(s.with_store(store).with_checkpoints(checkpoints))
     }
 
     /// For tests and embedding: no MCP, no persistence unless added with [`AppState::with_store`].
@@ -189,6 +192,7 @@ impl AppState {
             mcp_connected: Arc::new(a.mcp_connected),
             ctx: ToolContext::new(root)?,
             store: None,
+            checkpoints: None,
             token: Arc::new(token),
             sessions: Default::default(),
         })
@@ -196,6 +200,11 @@ impl AppState {
 
     pub fn with_store(mut self, store: Option<SessionStore>) -> Self {
         self.store = store;
+        self
+    }
+
+    pub fn with_checkpoints(mut self, store: Option<CheckpointStore>) -> Self {
+        self.checkpoints = store.map(Arc::new);
         self
     }
 
@@ -257,6 +266,12 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/sessions/{id}", get(get_session).delete(delete_session))
         .route("/v1/sessions/{id}/messages", post(send_message))
         .route(
+            "/v1/checkpoints",
+            get(list_checkpoints).post(create_checkpoint),
+        )
+        .route("/v1/checkpoints/{id}/plan", get(plan_checkpoint))
+        .route("/v1/checkpoints/{id}/restore", post(restore_checkpoint))
+        .route(
             "/v1/sessions/{id}/approvals/{approval_id}",
             post(answer_approval),
         )
@@ -309,6 +324,7 @@ async fn info(State(st): State<AppState>) -> Json<Value> {
         "mcp": st.mcp_connected.iter().map(|(n, c)| json!({"server":n,"tools":c})).collect::<Vec<_>>(),
         "bash_sandbox": rsch_core::sandbox::describe(),
         "sessions_dir": st.store.as_ref().map(|s| s.dir()),
+        "checkpoints_dir": st.checkpoints.as_ref().map(|c| c.dir()),
     }))
 }
 
@@ -392,6 +408,106 @@ async fn get_session(
         .map_err(|_| ApiError::new(409, "session is busy"))?;
     let msgs: Vec<&Message> = h.iter().skip(1).collect();
     Ok(Json(json!({"id":id,"created":s.created,"messages":msgs})))
+}
+
+fn checkpoints(st: &AppState) -> Result<Arc<CheckpointStore>, ApiError> {
+    st.checkpoints.clone().ok_or_else(|| {
+        ApiError::new(
+            503,
+            "checkpoints are unavailable (no data folder; set RSCH_HOME)",
+        )
+    })
+}
+
+fn api_err(e: anyhow::Error) -> ApiError {
+    let m = format!("{e:#}");
+    let code = if m.contains("no checkpoint named") {
+        404
+    } else if m.contains("needs approval") {
+        400
+    } else {
+        422
+    };
+    ApiError::new(code, m)
+}
+
+#[derive(Deserialize)]
+struct CheckpointQuery {
+    session: Option<String>,
+}
+
+async fn list_checkpoints(
+    State(st): State<AppState>,
+    Query(q): Query<CheckpointQuery>,
+) -> Result<Json<Value>, ApiError> {
+    let cs = checkpoints(&st)?;
+    let list = tokio::task::spawn_blocking(move || cs.list())
+        .await
+        .map_err(|e| ApiError::new(500, e.to_string()))?;
+    let list: Vec<_> = list
+        .into_iter()
+        .filter(|c| {
+            q.session
+                .as_ref()
+                .is_none_or(|s| c.session.as_ref() == Some(s))
+        })
+        .collect();
+    Ok(Json(json!({"checkpoints":list})))
+}
+
+#[derive(Deserialize)]
+struct CreateCheckpoint {
+    id: String,
+    paths: Vec<String>,
+    #[serde(default)]
+    note: String,
+}
+
+async fn create_checkpoint(
+    State(st): State<AppState>,
+    Json(b): Json<CreateCheckpoint>,
+) -> Result<(StatusCode, Json<Value>), ApiError> {
+    let cs = checkpoints(&st)?;
+    let m = tokio::task::spawn_blocking(move || cs.create(&b.id, &b.paths, &b.note))
+        .await
+        .map_err(|e| ApiError::new(500, e.to_string()))?
+        .map_err(api_err)?;
+    Ok((
+        StatusCode::CREATED,
+        Json(json!({"id":m.id,"files":m.files.len()})),
+    ))
+}
+
+async fn plan_checkpoint(
+    State(st): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, ApiError> {
+    let cs = checkpoints(&st)?;
+    let plan = tokio::task::spawn_blocking(move || cs.plan(&id))
+        .await
+        .map_err(|e| ApiError::new(500, e.to_string()))?
+        .map_err(api_err)?;
+    Ok(Json(json!(plan)))
+}
+
+#[derive(Deserialize)]
+struct RestoreBody {
+    #[serde(default)]
+    approve: bool,
+}
+
+/// Restoring overwrites files, so it only runs with an explicit `{"approve":true}` in the body.
+async fn restore_checkpoint(
+    State(st): State<AppState>,
+    Path(id): Path<String>,
+    Json(b): Json<RestoreBody>,
+) -> Result<Json<Value>, ApiError> {
+    let cs = checkpoints(&st)?;
+    let rep = tokio::task::spawn_blocking(move || cs.restore(&id, b.approve))
+        .await
+        .map_err(|e| ApiError::new(500, e.to_string()))?
+        .map_err(api_err)?;
+    Ok(Json(json!(rep)))
 }
 
 async fn list_sessions(State(st): State<AppState>) -> Json<Value> {
@@ -483,22 +599,33 @@ async fn send_message(
     let (tx, rx) = mpsc::channel::<AgentEvent>(64);
     let (tools, ctx, mode, content) = (st.tools.clone(), st.ctx.clone(), b.mode, b.content);
     let (store, sid, created) = (st.store.clone(), id.clone(), session.created);
+    let turn = history
+        .iter()
+        .filter(|m| m.role == rsch_core::Role::User)
+        .count() as u32
+        + 1;
+    let checkpoints = st.checkpoints.clone();
+    let recorder = checkpoints
+        .clone()
+        .map(|cs| TurnRecorder::new(cs, &id, turn));
     // Without a streaming client nobody can answer a prompt, so non-streaming calls never ask.
     let approver = q.stream.then(|| RestApprover {
         pending: session.pending.clone(),
     });
     tokio::spawn(async move {
         history.push(Message::user(content));
-        let r = run_turn(
-            provider.as_ref(),
-            &tools,
-            &ctx,
+        let env = TurnEnv {
+            provider: provider.as_ref(),
+            tools: &tools,
+            ctx: &ctx,
             mode,
-            approver.as_ref().map(|a| a as &dyn Approver),
-            &mut history,
-            &tx,
-        )
-        .await;
+            approver: approver.as_ref().map(|a| a as &dyn Approver),
+            recorder: recorder.as_ref().map(|r| r as &dyn WriteRecorder),
+        };
+        let r = run_turn(&env, &mut history, &tx).await;
+        if let Some(cs) = checkpoints {
+            let _ = tokio::task::spawn_blocking(move || cs.prune_auto(100)).await;
+        }
         // Save before telling the client the turn is done, so `Done` means the transcript is on disk.
         if let Some(store) = store {
             let messages = history[1..].to_vec();

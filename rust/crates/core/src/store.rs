@@ -39,6 +39,22 @@ fn fnv(s: &str) -> u64 {
     })
 }
 
+/// Where RSCH keeps its data: `$RSCH_HOME`, else `$XDG_DATA_HOME/rsch`, else `~/.local/share/rsch`.
+pub fn base_dir() -> Option<PathBuf> {
+    if let Some(h) = std::env::var_os("RSCH_HOME").filter(|v| !v.is_empty()) {
+        Some(PathBuf::from(h))
+    } else if let Some(x) = std::env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()) {
+        Some(PathBuf::from(x).join("rsch"))
+    } else {
+        Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/share/rsch"))
+    }
+}
+
+/// A stable folder name for a workspace path.
+pub fn workspace_key(root: &Path) -> String {
+    format!("{:016x}", fnv(&root.to_string_lossy()))
+}
+
 pub fn now() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -52,15 +68,9 @@ impl SessionStore {
     }
 
     pub fn for_workspace(root: &Path) -> Option<Self> {
-        let base = if let Some(h) = std::env::var_os("RSCH_HOME").filter(|v| !v.is_empty()) {
-            PathBuf::from(h)
-        } else if let Some(x) = std::env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()) {
-            PathBuf::from(x).join("rsch")
-        } else {
-            PathBuf::from(std::env::var_os("HOME")?).join(".local/share/rsch")
-        };
-        let name = format!("{:016x}", fnv(&root.to_string_lossy()));
-        Some(Self::at(base.join("sessions").join(name)))
+        Some(Self::at(
+            base_dir()?.join("sessions").join(workspace_key(root)),
+        ))
     }
 
     pub fn dir(&self) -> &Path {
