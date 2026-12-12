@@ -65,6 +65,20 @@ impl Client {
             .ok_or_else(|| anyhow!("server returned no session id"))
     }
 
+    pub async fn list_sessions(&self) -> Result<Vec<Value>> {
+        let v = self.json(self.http.get(self.url("/v1/sessions"))).await?;
+        Ok(v["sessions"].as_array().cloned().unwrap_or_default())
+    }
+    pub async fn get_session(&self, id: &str) -> Result<Value> {
+        self.json(self.http.get(self.url(&format!("/v1/sessions/{id}"))))
+            .await
+    }
+    pub async fn delete_session(&self, id: &str) -> Result<()> {
+        self.json(self.http.delete(self.url(&format!("/v1/sessions/{id}"))))
+            .await
+            .map(|_| ())
+    }
+
     /// Answer a pending approval request. Returns an error if it already timed out or was cancelled.
     pub async fn answer_approval(
         &self,

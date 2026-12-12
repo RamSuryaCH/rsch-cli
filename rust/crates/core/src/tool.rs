@@ -14,6 +14,8 @@ pub enum Risk {
     Read,
     Write,
     Exec,
+    /// Reaches out to the network (web fetch).
+    Network,
 }
 
 /// Permission mode for a request. Defaults to the safest value.
@@ -47,7 +49,7 @@ impl Mode {
             (Mode::ReadOnly, _) => Deny,
             (Mode::Ask, _) => Ask,
             (Mode::WorkspaceWrite, Risk::Write) => Allow,
-            (Mode::WorkspaceWrite, Risk::Exec) => Ask,
+            (Mode::WorkspaceWrite, Risk::Exec | Risk::Network) => Ask,
         }
     }
     pub fn as_str(self) -> &'static str {
@@ -254,17 +256,18 @@ mod tests {
     fn mode_policy_table() {
         use Decision::*;
         let table = [
-            (Mode::ReadOnly, [Allow, Deny, Deny]),
-            (Mode::Ask, [Allow, Ask, Ask]),
-            (Mode::WorkspaceWrite, [Allow, Allow, Ask]),
-            (Mode::Full, [Allow, Allow, Allow]),
+            (Mode::ReadOnly, [Allow, Deny, Deny, Deny]),
+            (Mode::Ask, [Allow, Ask, Ask, Ask]),
+            (Mode::WorkspaceWrite, [Allow, Allow, Ask, Ask]),
+            (Mode::Full, [Allow, Allow, Allow, Allow]),
         ];
         for (m, want) in table {
             assert_eq!(
                 [
                     m.decide(Risk::Read),
                     m.decide(Risk::Write),
-                    m.decide(Risk::Exec)
+                    m.decide(Risk::Exec),
+                    m.decide(Risk::Network)
                 ],
                 want,
                 "{m:?}"

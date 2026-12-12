@@ -33,6 +33,8 @@ pub struct Approval {
 }
 
 pub struct App {
+    /// Session ids from the last `/resume` listing, so `/resume 2` means the second one.
+    pub listing: Vec<String>,
     pub approval: Option<Approval>,
     pub entries: Vec<Entry>,
     pub input: String,
@@ -70,14 +72,17 @@ const HELP: &str =
     "Enter send · Ctrl+C cancel/quit · Ctrl+D quit · PgUp/PgDn scroll · ↑/↓ history\n\
 /mode ro|ask|write|full  set permissions (shown in the header)\n                     ro: reads only · ask: approve each change · write: edits auto, commands ask · full: no prompts\n\
 /tools               list tools and plugins\n\
+/status              provider, sandbox, MCP servers and notes\n\
+/resume [n|id]       list saved sessions, or continue one\n\
 /new                 start a fresh session\n\
 /clear               clear the screen\n\
 /exit                quit";
 
-pub async fn run(client: Client) -> Result<()> {
+pub async fn run(client: Client, resume: Option<String>) -> Result<()> {
     let info = client.info().await?;
     let provider = info["provider"].as_str().unwrap_or("none").to_string();
     let mut app = App {
+        listing: vec![],
         approval: None,
         entries: vec![],
         input: String::new(),
@@ -104,13 +109,21 @@ pub async fn run(client: Client) -> Result<()> {
         Some(e) => app.push(Kind::Error, format!("No model provider: {e}\nTools still work: try /tools")),
         None => app.push(Kind::Notice, "Ask mode: reads run freely; you approve every file change and command (y/n). /mode ro locks it to read-only, /mode full approves everything."),
     }
+    for n in info["notes"].as_array().into_iter().flatten().take(4) {
+        app.push(Kind::Notice, n.as_str().unwrap_or("").to_string());
+    }
     let mut terminal = ratatui::init();
-    let res = event_loop(&mut terminal, &client, &mut app).await;
+    let res = event_loop(&mut terminal, &client, &mut app, resume).await;
     ratatui::restore();
     res
 }
 
-async fn event_loop(terminal: &mut DefaultTerminal, client: &Client, app: &mut App) -> Result<()> {
+async fn event_loop(
+    terminal: &mut DefaultTerminal,
+    client: &Client,
+    app: &mut App,
+    resume: Option<String>,
+) -> Result<()> {
     let (tx, mut rx) = unbounded_channel::<AppEvent>();
     let key_tx = tx.clone();
     std::thread::spawn(move || loop {
@@ -127,7 +140,16 @@ async fn event_loop(terminal: &mut DefaultTerminal, client: &Client, app: &mut A
         }
     });
 
-    let mut session = client.create_session().await?;
+    let mut session = match resume {
+        Some(id) => match load_transcript(app, client, &id).await {
+            Ok(()) => id,
+            Err(e) => {
+                app.push(Kind::Error, format!("cannot resume: {e:#}"));
+                client.create_session().await?
+            }
+        },
+        None => client.create_session().await?,
+    };
     let mut task: Option<JoinHandle<()>> = None;
     terminal.draw(|f| ui::draw(f, app))?;
     while let Some(ev) = rx.recv().await {
@@ -389,6 +411,95 @@ async fn slash(
                 let _ = t.send(AppEvent::Agent(AgentEvent::Notice { message: msg }));
             });
         }
+        "status" => {
+            match client.info().await {
+                Ok(i) => {
+                    let mcp: Vec<String> = i["mcp"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .map(|m| {
+                            format!(
+                                "{} ({} tools)",
+                                m["server"].as_str().unwrap_or("?"),
+                                m["tools"]
+                            )
+                        })
+                        .collect();
+                    let mut t =
+                        format!(
+                    "provider   {}\nworkspace  {}\nbash       {}\nmcp        {}\nsessions   {}",
+                    i["provider"].as_str().unwrap_or("none"),
+                    i["workspace"].as_str().unwrap_or(""),
+                    i["bash_sandbox"].as_str().unwrap_or(""),
+                    if mcp.is_empty() { "none".into() } else { mcp.join(", ") },
+                    i["sessions_dir"].as_str().unwrap_or("not saved"),
+                );
+                    for n in i["notes"].as_array().into_iter().flatten() {
+                        t.push_str(&format!("\nnote       {}", n.as_str().unwrap_or("")));
+                    }
+                    app.push(Kind::Notice, t);
+                }
+                Err(e) => app.push(Kind::Error, format!("{e:#}")),
+            }
+        }
+        "resume" | "sessions" => match parts.next() {
+            None => match client.list_sessions().await {
+                Ok(list) if list.is_empty() => {
+                    app.push(Kind::Notice, "No saved sessions for this workspace yet.")
+                }
+                Ok(list) => {
+                    app.listing = list
+                        .iter()
+                        .filter_map(|s| s["id"].as_str().map(String::from))
+                        .collect();
+                    let now = rsch_core::store::now();
+                    let lines: Vec<String> = list
+                        .iter()
+                        .enumerate()
+                        .map(|(i, s)| {
+                            format!(
+                                "{:>2}  {:<9} {:>3} msgs  {}",
+                                i + 1,
+                                ago(now.saturating_sub(s["updated"].as_u64().unwrap_or(0))),
+                                s["messages"],
+                                s["title"].as_str().unwrap_or("")
+                            )
+                        })
+                        .collect();
+                    app.push(
+                        Kind::Notice,
+                        format!("{}\n/resume <number> to continue one", lines.join("\n")),
+                    );
+                }
+                Err(e) => app.push(Kind::Error, format!("{e:#}")),
+            },
+            Some(arg) => {
+                let id = match arg.parse::<usize>() {
+                    Ok(n) if n >= 1 => app.listing.get(n - 1).cloned(),
+                    _ => Some(arg.to_string()),
+                };
+                match id {
+                    None => app.push(
+                        Kind::Error,
+                        "run /resume first to list sessions, then /resume <number>",
+                    ),
+                    Some(id) => {
+                        app.entries.clear();
+                        match load_transcript(app, client, &id).await {
+                            Ok(()) => {
+                                app.push(
+                                    Kind::Notice,
+                                    "Resumed. Your next message continues this conversation.",
+                                );
+                                return Some(id);
+                            }
+                            Err(e) => app.push(Kind::Error, format!("cannot resume: {e:#}")),
+                        }
+                    }
+                }
+            }
+        },
         "new" => match client.create_session().await {
             Ok(id) => {
                 app.entries.clear();
@@ -400,4 +511,41 @@ async fn slash(
         other => app.push(Kind::Error, format!("unknown command /{other}. Try /help")),
     }
     None
+}
+
+fn ago(secs: u64) -> String {
+    match secs {
+        0..=59 => "just now".into(),
+        60..=3599 => format!("{}m ago", secs / 60),
+        3600..=86399 => format!("{}h ago", secs / 3600),
+        _ => format!("{}d ago", secs / 86400),
+    }
+}
+
+/// Fetch a saved session and show its messages as the transcript.
+async fn load_transcript(app: &mut App, client: &Client, id: &str) -> Result<()> {
+    let s = client.get_session(id).await?;
+    for m in s["messages"].as_array().into_iter().flatten() {
+        let text = m["content"].as_str().unwrap_or("").to_string();
+        match m["role"].as_str() {
+            Some("user") => app.push(Kind::User, text),
+            Some("assistant") => {
+                if !text.is_empty() {
+                    app.push(Kind::Assistant, text);
+                }
+                for c in m["tool_calls"].as_array().into_iter().flatten() {
+                    app.push(
+                        Kind::ToolCall,
+                        format!("{} {}", c["name"].as_str().unwrap_or(""), c["arguments"]),
+                    );
+                }
+            }
+            Some("tool") => {
+                let first: Vec<&str> = text.lines().take(3).collect();
+                app.push(Kind::ToolOk, first.join("\n"));
+            }
+            _ => {}
+        }
+    }
+    Ok(())
 }

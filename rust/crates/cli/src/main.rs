@@ -22,6 +22,9 @@ struct Cli {
     /// Permission mode for tool use
     #[arg(long, global = true, value_enum, default_value = "read-only")]
     mode: ModeArg,
+    /// Reopen the most recent saved session in the UI
+    #[arg(short = 'c', long = "continue")]
+    resume_last: bool,
     #[command(subcommand)]
     cmd: Option<Cmd>,
 }
@@ -68,6 +71,13 @@ enum Cmd {
     Graph { action: String, rest: Vec<String> },
     /// Reverse-engineering helper: inspect | strings | asar_list <path>
     Rea { action: String, path: String },
+    /// List saved sessions, or delete one with `rsch sessions delete <id>`
+    Sessions {
+        action: Option<String>,
+        id: Option<String>,
+    },
+    /// Show MCP servers that are connected and any config problems
+    Mcp,
     /// List skills (built-in, user and project) and any that failed validation
     Skills,
     /// Show provider, workspace and server status
@@ -98,7 +108,16 @@ async fn real_main() -> Result<()> {
                 bail!("the interactive UI needs a terminal. Use `rsch exec <prompt>` in scripts, or `rsch --help`");
             }
             let (client, _s, _h) = start_embedded(&root).await?;
-            rsch_tui::run(client).await
+            let resume = if cli.resume_last {
+                client
+                    .list_sessions()
+                    .await?
+                    .first()
+                    .and_then(|s| s["id"].as_str().map(String::from))
+            } else {
+                None
+            };
+            rsch_tui::run(client, resume).await
         }
         Some(Cmd::Serve { addr }) => {
             let token = std::env::var("RSCH_SERVER_TOKEN")
@@ -229,6 +248,50 @@ async fn real_main() -> Result<()> {
             )
             .await
         }
+        Some(Cmd::Sessions { action, id }) => {
+            let (client, _s, _h) = start_embedded(&root).await?;
+            match (action.as_deref(), id) {
+                (None, _) | (Some("list"), _) => {
+                    for s in client.list_sessions().await? {
+                        println!(
+                            "{}  {:>3} msgs  {}",
+                            s["id"].as_str().unwrap_or(""),
+                            s["messages"],
+                            s["title"].as_str().unwrap_or("")
+                        );
+                    }
+                    Ok(())
+                }
+                (Some("delete"), Some(id)) => {
+                    client.delete_session(&id).await?;
+                    println!("deleted {id}");
+                    Ok(())
+                }
+                _ => bail!("usage: rsch sessions [list] | rsch sessions delete <id>"),
+            }
+        }
+        Some(Cmd::Mcp) => {
+            let (client, _s, _h) = start_embedded(&root).await?;
+            let info = client.info().await?;
+            let mcp = info["mcp"].as_array().cloned().unwrap_or_default();
+            if mcp.is_empty() {
+                println!("no MCP servers connected (config: ~/.rsch/mcp.json)");
+            }
+            for m in mcp {
+                println!(
+                    "{:<16} {} tools",
+                    m["server"].as_str().unwrap_or(""),
+                    m["tools"]
+                );
+            }
+            for n in info["notes"].as_array().cloned().unwrap_or_default() {
+                let n = n.as_str().unwrap_or("");
+                if n.contains("MCP") || n.contains("mcp") {
+                    eprintln!("note: {n}");
+                }
+            }
+            Ok(())
+        }
         Some(Cmd::Skills) => {
             let (skills, problems) = rsch_core::skills::discover(&root);
             for s in &skills {
@@ -250,6 +313,14 @@ async fn real_main() -> Result<()> {
             println!("version    {}", info["version"].as_str().unwrap_or(""));
             println!("workspace  {}", info["workspace"].as_str().unwrap_or(""));
             println!("tools      {}", info["tools"]);
+            println!("bash       {}", info["bash_sandbox"].as_str().unwrap_or(""));
+            println!(
+                "sessions   {}",
+                info["sessions_dir"].as_str().unwrap_or("not saved")
+            );
+            for n in info["notes"].as_array().cloned().unwrap_or_default() {
+                println!("note       {}", n.as_str().unwrap_or(""));
+            }
             match (&info["provider"], &state.provider_error) {
                 (Value::String(p), _) => println!("provider   ok: {p}"),
                 (_, Some(e)) => {

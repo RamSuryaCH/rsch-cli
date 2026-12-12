@@ -5,6 +5,7 @@
 
 pub mod client;
 mod openapi;
+mod task;
 
 use anyhow::{bail, Result};
 use axum::extract::{Path, Query, Request, State};
@@ -17,6 +18,7 @@ use axum::{Json, Router};
 use futures_util::StreamExt;
 use rsch_core::builtin::register_builtin;
 use rsch_core::skills::{self, SkillTool};
+use rsch_core::store::{self, SessionStore, StoredSession};
 use rsch_core::{
     detect_provider, run_turn, AgentEvent, ApprovalRequest, Approver, Message, Mode, Provider,
     ToolContext, ToolRegistry,
@@ -33,12 +35,25 @@ use tokio_stream::wrappers::ReceiverStream;
 
 const MAX_SESSIONS: usize = 256;
 
-/// Built-in tools, plugins and discovered skills, plus the system prompt that describes them.
-pub fn default_registry(root: &FsPath) -> (ToolRegistry, String, Vec<String>) {
+/// Everything the server needs from tool discovery.
+pub struct Assembled {
+    pub tools: ToolRegistry,
+    pub system_prompt: String,
+    /// Problems and notes worth showing the user: invalid skills or tool manifests, ignored project config, MCP failures.
+    pub notes: Vec<String>,
+    pub mcp_connected: Vec<(String, usize)>,
+}
+
+/// Built-in tools, plugins, skills, your custom tools and MCP servers, plus the sub-agent tool and the system prompt.
+pub async fn assemble(
+    root: &FsPath,
+    provider: Option<Arc<dyn Provider>>,
+    with_mcp: bool,
+) -> Assembled {
     let mut r = ToolRegistry::new();
     register_builtin(&mut r);
     rsch_plugins::register_plugins(&mut r);
-    let (found, problems) = skills::discover(root);
+    let (found, mut notes) = skills::discover(root);
     let prompt = rsch_core::instructions::system_prompt(
         root,
         &skills::prompt_section(&found)
@@ -46,7 +61,28 @@ pub fn default_registry(root: &FsPath) -> (ToolRegistry, String, Vec<String>) {
             .collect::<Vec<_>>(),
     );
     r.register(SkillTool { skills: found });
-    (r, prompt, problems)
+    notes.extend(rsch_plugins::custom::register(root, &mut r));
+    let mut mcp_connected = vec![];
+    if with_mcp {
+        let rep = rsch_plugins::mcp::connect_all(root, &mut r).await;
+        notes.extend(rep.skipped);
+        notes.extend(rep.errors.into_iter().map(|e| format!("MCP: {e}")));
+        mcp_connected = rep.connected;
+    }
+    if let Some(p) = provider {
+        let child = r.clone();
+        r.register(task::TaskTool {
+            provider: p,
+            tools: child,
+            system_prompt: prompt.clone(),
+        });
+    }
+    Assembled {
+        tools: r,
+        system_prompt: prompt,
+        notes,
+        mcp_connected,
+    }
 }
 
 type Pending = Arc<Mutex<HashMap<String, tokio::sync::oneshot::Sender<bool>>>>;
@@ -98,27 +134,43 @@ pub struct AppState {
     pub provider_error: Option<String>,
     pub tools: Arc<ToolRegistry>,
     pub system_prompt: Arc<String>,
-    pub skill_problems: Arc<Vec<String>>,
+    pub notes: Arc<Vec<String>>,
+    pub mcp_connected: Arc<Vec<(String, usize)>>,
     pub ctx: ToolContext,
+    store: Option<SessionStore>,
     token: Arc<String>,
     sessions: Arc<Mutex<HashMap<String, Arc<Session>>>>,
 }
 
 impl AppState {
-    /// Detect a provider (failure is recorded, not fatal, so tool-only use still works).
+    /// Detect a provider (failure is recorded, not fatal, so tool-only use still works), start MCP servers,
+    /// and store sessions on disk.
     pub async fn new(root: &FsPath, token: Option<String>) -> Result<Self> {
         let (provider, provider_error) = match detect_provider().await {
             Ok(p) => (Some(Arc::from(p)), None),
             Err(e) => (None, Some(e.to_string())),
         };
-        Self::with_provider(root, token, provider, provider_error)
+        let s = Self::build(root, token, provider, provider_error, true).await?;
+        let store = SessionStore::for_workspace(&s.ctx.root);
+        Ok(s.with_store(store))
     }
 
-    pub fn with_provider(
+    /// For tests and embedding: no MCP, no persistence unless added with [`AppState::with_store`].
+    pub async fn with_provider(
         root: &FsPath,
         token: Option<String>,
         provider: Option<Arc<dyn Provider>>,
         provider_error: Option<String>,
+    ) -> Result<Self> {
+        Self::build(root, token, provider, provider_error, false).await
+    }
+
+    async fn build(
+        root: &FsPath,
+        token: Option<String>,
+        provider: Option<Arc<dyn Provider>>,
+        provider_error: Option<String>,
+        with_mcp: bool,
     ) -> Result<Self> {
         let token = token.unwrap_or_else(|| {
             format!(
@@ -127,17 +179,24 @@ impl AppState {
                 uuid::Uuid::new_v4().simple()
             )
         });
-        let (tools, system_prompt, skill_problems) = default_registry(root);
+        let a = assemble(root, provider.clone(), with_mcp).await;
         Ok(Self {
             provider,
             provider_error,
-            tools: Arc::new(tools),
-            system_prompt: Arc::new(system_prompt),
-            skill_problems: Arc::new(skill_problems),
+            tools: Arc::new(a.tools),
+            system_prompt: Arc::new(a.system_prompt),
+            notes: Arc::new(a.notes),
+            mcp_connected: Arc::new(a.mcp_connected),
             ctx: ToolContext::new(root)?,
+            store: None,
             token: Arc::new(token),
             sessions: Default::default(),
         })
+    }
+
+    pub fn with_store(mut self, store: Option<SessionStore>) -> Self {
+        self.store = store;
+        self
     }
 
     pub fn token(&self) -> &str {
@@ -194,8 +253,8 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/info", get(info))
         .route("/v1/tools", get(list_tools))
         .route("/v1/tools/{name}/run", post(run_tool))
-        .route("/v1/sessions", post(create_session))
-        .route("/v1/sessions/{id}", get(get_session))
+        .route("/v1/sessions", get(list_sessions).post(create_session))
+        .route("/v1/sessions/{id}", get(get_session).delete(delete_session))
         .route("/v1/sessions/{id}/messages", post(send_message))
         .route(
             "/v1/sessions/{id}/approvals/{approval_id}",
@@ -246,7 +305,10 @@ async fn info(State(st): State<AppState>) -> Json<Value> {
         "provider": st.provider.as_ref().map(|p| p.label()),
         "provider_error": st.provider_error,
         "tools": st.tools.specs().len(),
-        "skill_problems": *st.skill_problems,
+        "notes": *st.notes,
+        "mcp": st.mcp_connected.iter().map(|(n, c)| json!({"server":n,"tools":c})).collect::<Vec<_>>(),
+        "bash_sandbox": rsch_core::sandbox::describe(),
+        "sessions_dir": st.store.as_ref().map(|s| s.dir()),
     }))
 }
 
@@ -275,36 +337,48 @@ async fn run_tool(
     Ok(Json(json!({"ok":o.ok,"output":o.output})))
 }
 
+fn new_session(st: &AppState, created: u64, messages: Vec<Message>) -> Arc<Session> {
+    let mut history = vec![Message::system(st.system_prompt.as_str())];
+    history.extend(messages);
+    Arc::new(Session {
+        created,
+        history: Arc::new(tokio::sync::Mutex::new(history)),
+        pending: Default::default(),
+    })
+}
+
 async fn create_session(State(st): State<AppState>) -> Result<(StatusCode, Json<Value>), ApiError> {
     let mut map = st.sessions.lock().unwrap();
     if map.len() >= MAX_SESSIONS {
         return Err(ApiError::new(429, "too many sessions"));
     }
     let id = uuid::Uuid::new_v4().to_string();
-    let created = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-    map.insert(
-        id.clone(),
-        Arc::new(Session {
-            created,
-            history: Arc::new(tokio::sync::Mutex::new(vec![Message::system(
-                st.system_prompt.as_str(),
-            )])),
-            pending: Default::default(),
-        }),
-    );
+    map.insert(id.clone(), new_session(&st, store::now(), vec![]));
     Ok((StatusCode::CREATED, Json(json!({"id":id}))))
 }
 
+/// Find a session in memory, or load it from disk (this is how `resume` works).
 fn find(st: &AppState, id: &str) -> Result<Arc<Session>, ApiError> {
-    st.sessions
-        .lock()
-        .unwrap()
-        .get(id)
-        .cloned()
-        .ok_or_else(|| ApiError::new(404, "no such session"))
+    if !SessionStore::valid_id(id) {
+        return Err(ApiError::new(404, "no such session"));
+    }
+    if let Some(s) = st.sessions.lock().unwrap().get(id).cloned() {
+        return Ok(s);
+    }
+    let stored = st
+        .store
+        .as_ref()
+        .and_then(|s| s.load(id).ok().flatten())
+        .ok_or_else(|| ApiError::new(404, "no such session"))?;
+    let mut map = st.sessions.lock().unwrap();
+    if map.len() >= MAX_SESSIONS {
+        return Err(ApiError::new(429, "too many sessions"));
+    }
+    // Another request may have loaded it while we were reading the file.
+    Ok(map
+        .entry(id.to_string())
+        .or_insert_with(|| new_session(st, stored.created, stored.messages))
+        .clone())
 }
 
 async fn get_session(
@@ -318,6 +392,32 @@ async fn get_session(
         .map_err(|_| ApiError::new(409, "session is busy"))?;
     let msgs: Vec<&Message> = h.iter().skip(1).collect();
     Ok(Json(json!({"id":id,"created":s.created,"messages":msgs})))
+}
+
+async fn list_sessions(State(st): State<AppState>) -> Json<Value> {
+    let list = st.store.as_ref().map(|s| s.list(50)).unwrap_or_default();
+    Json(json!({"sessions":list}))
+}
+
+async fn delete_session(
+    State(st): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, ApiError> {
+    if !SessionStore::valid_id(&id) {
+        return Err(ApiError::new(404, "no such session"));
+    }
+    let in_memory = st.sessions.lock().unwrap().remove(&id).is_some();
+    let on_disk = match &st.store {
+        Some(s) => s
+            .delete(&id)
+            .map_err(|e| ApiError::new(500, e.to_string()))?,
+        None => false,
+    };
+    if in_memory || on_disk {
+        Ok(Json(json!({"ok":true})))
+    } else {
+        Err(ApiError::new(404, "no such session"))
+    }
 }
 
 #[derive(Deserialize)]
@@ -382,6 +482,7 @@ async fn send_message(
         .map_err(|_| ApiError::new(409, "session is busy"))?;
     let (tx, rx) = mpsc::channel::<AgentEvent>(64);
     let (tools, ctx, mode, content) = (st.tools.clone(), st.ctx.clone(), b.mode, b.content);
+    let (store, sid, created) = (st.store.clone(), id.clone(), session.created);
     // Without a streaming client nobody can answer a prompt, so non-streaming calls never ask.
     let approver = q.stream.then(|| RestApprover {
         pending: session.pending.clone(),
@@ -398,6 +499,26 @@ async fn send_message(
             &tx,
         )
         .await;
+        // Save before telling the client the turn is done, so `Done` means the transcript is on disk.
+        if let Some(store) = store {
+            let messages = history[1..].to_vec();
+            let saved = tokio::task::spawn_blocking(move || {
+                store.save(&StoredSession {
+                    id: sid,
+                    created,
+                    updated: store::now(),
+                    messages,
+                })
+            })
+            .await;
+            if let Ok(Err(e)) | Err(e) = saved.map_err(anyhow::Error::from) {
+                let _ = tx
+                    .send(AgentEvent::Notice {
+                        message: format!("could not save this session: {e:#}"),
+                    })
+                    .await;
+            }
+        }
         let _ = tx
             .send(match r {
                 Ok(()) => AgentEvent::Done,

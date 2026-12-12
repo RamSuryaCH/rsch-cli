@@ -18,8 +18,12 @@ pub fn spec() -> Value {
                 "requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {
                     "args": {"type": "object"}, "mode": {"type": "string", "enum": ["read-only", "ask", "workspace-write", "full"], "default": "read-only"}}}}}},
                 "responses": {"200": {"description": "{ok, output}"}, "404": {"description": "unknown tool"}}}},
-            "/v1/sessions": {"post": {"summary": "Create a session", "security": auth, "responses": {"201": {"description": "{id}"}}}},
-            "/v1/sessions/{id}": {"get": {"summary": "Session transcript", "security": auth, "responses": {"200": {"description": "messages"}, "404": {"description": "no such session"}}}},
+            "/v1/sessions": {
+                "post": {"summary": "Create a session", "security": auth, "responses": {"201": {"description": "{id}"}}},
+                "get": {"summary": "List saved sessions for this workspace, newest first (to resume one, GET it and keep sending messages)", "security": auth, "responses": {"200": {"description": "{sessions:[{id,created,updated,title,messages}]}"}}}},
+            "/v1/sessions/{id}": {
+                "get": {"summary": "Session transcript. Loads it from disk if it is not in memory.", "security": auth, "responses": {"200": {"description": "messages"}, "404": {"description": "no such session"}}},
+                "delete": {"summary": "Delete a session from memory and disk", "security": auth, "responses": {"200": {"description": "deleted"}, "404": {"description": "no such session"}}}},
             "/v1/sessions/{id}/approvals/{approval_id}": {"post": {
                 "summary": "Answer an `approval` event. Needed in modes `ask` and `workspace-write` (for commands); unanswered requests are denied after 10 minutes.",
                 "security": auth,

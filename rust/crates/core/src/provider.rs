@@ -225,6 +225,34 @@ pub async fn detect_provider() -> Result<Box<dyn Provider>> {
             &model,
         )?));
     }
+    // Hosted providers that speak the OpenAI chat-completions format: (key variable, name, base URL, default model).
+    const HOSTED: [(&str, &str, &str, &str); 4] = [
+        (
+            "GEMINI_API_KEY",
+            "gemini",
+            "https://generativelanguage.googleapis.com/v1beta/openai",
+            "gemini-2.5-flash",
+        ),
+        (
+            "GROQ_API_KEY",
+            "groq",
+            "https://api.groq.com/openai/v1",
+            "llama-3.3-70b-versatile",
+        ),
+        ("XAI_API_KEY", "xai", "https://api.x.ai/v1", "grok-4.7"),
+        (
+            "DEEPSEEK_API_KEY",
+            "deepseek",
+            "https://api.deepseek.com",
+            "deepseek-chat",
+        ),
+    ];
+    for (var, name, base, default_model) in HOSTED {
+        if let Some(key) = env(var) {
+            let model = env("RSCH_MODEL").unwrap_or_else(|| default_model.into());
+            return Ok(Box::new(OpenAiCompat::new(name, base, Some(key), &model)?));
+        }
+    }
     if let Some(key) = env("OPENAI_API_KEY") {
         let model = env("RSCH_MODEL").unwrap_or_else(|| "gpt-4.1-mini".into());
         return Ok(Box::new(OpenAiCompat::new(

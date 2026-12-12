@@ -1,5 +1,6 @@
 //! Built-in coding tools: read, list, search, write, edit, shell.
 
+use crate::sandbox;
 use crate::tool::{arg_str, Risk, Tool, ToolContext, ToolRegistry};
 use crate::types::ToolSpec;
 use anyhow::{bail, Result};
@@ -249,7 +250,7 @@ impl Tool for Bash {
     fn spec(&self) -> ToolSpec {
         spec(
             "bash",
-            "Run a shell command in the workspace root. Not sandboxed. Default timeout 120s, maximum 600s.",
+            "Run a shell command in the workspace root. On Linux it runs in a sandbox when available (read-only system, writable workspace, no network). Default timeout 120s, maximum 600s.",
             json!({"type":"object","properties":{"command":{"type":"string"},"timeout_secs":{"type":"integer"}},"required":["command"]}),
             Risk::Exec,
         )
@@ -261,19 +262,33 @@ impl Tool for Bash {
             .and_then(Value::as_u64)
             .unwrap_or(120)
             .clamp(1, 600);
-        let mut c = tokio::process::Command::new("sh");
-        c.arg("-c")
-            .arg(cmd)
-            .current_dir(&ctx.root)
-            .kill_on_drop(true)
-            .stdin(std::process::Stdio::null());
-        for k in [
-            "OPENAI_API_KEY",
-            "RSCH_API_KEY",
-            "ANTHROPIC_API_KEY",
-            "OPENROUTER_API_KEY",
-            "RSCH_SERVER_TOKEN",
-        ] {
+        let use_sandbox = match sandbox::setting() {
+            sandbox::Setting::Off => false,
+            sandbox::Setting::Auto => sandbox::available(),
+            sandbox::Setting::Require => {
+                if !sandbox::available() {
+                    bail!("RSCH_SANDBOX=require is set but bwrap cannot create a sandbox here");
+                }
+                true
+            }
+        };
+        let mut c = if use_sandbox {
+            let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+            let mut c = tokio::process::Command::new("bwrap");
+            c.args(sandbox::bwrap_args(
+                &ctx.root,
+                home.as_deref(),
+                sandbox::network_allowed(),
+            ));
+            c.args(["sh", "-c", cmd]);
+            c
+        } else {
+            let mut c = tokio::process::Command::new("sh");
+            c.arg("-c").arg(cmd).current_dir(&ctx.root);
+            c
+        };
+        c.kill_on_drop(true).stdin(std::process::Stdio::null());
+        for k in SECRET_ENV {
             c.env_remove(k);
         }
         let out = match tokio::time::timeout(Duration::from_secs(secs), c.output()).await {
@@ -290,16 +305,36 @@ impl Tool for Bash {
             "\n[exit {}]",
             out.status.code().map_or("signal".into(), |c| c.to_string())
         ));
+        if use_sandbox {
+            s.push_str(" [sandboxed]");
+        }
         Ok(s)
     }
     fn preview(&self, ctx: &ToolContext, args: &Value) -> Option<String> {
         Some(format!(
-            "$ {}\n(in {}; not sandboxed)",
+            "$ {}\n(in {}; {})",
             args.get("command")?.as_str()?,
-            ctx.root.display()
+            ctx.root.display(),
+            sandbox::describe()
         ))
     }
 }
+
+/// Credentials that must not reach commands the agent runs.
+pub const SECRET_ENV: [&str; 12] = [
+    "OPENAI_API_KEY",
+    "RSCH_API_KEY",
+    "ANTHROPIC_API_KEY",
+    "OPENROUTER_API_KEY",
+    "GEMINI_API_KEY",
+    "GROQ_API_KEY",
+    "XAI_API_KEY",
+    "DEEPSEEK_API_KEY",
+    "RSCH_SERVER_TOKEN",
+    "GITHUB_TOKEN",
+    "GH_TOKEN",
+    "AWS_SECRET_ACCESS_KEY",
+];
 
 #[cfg(test)]
 mod tests {
