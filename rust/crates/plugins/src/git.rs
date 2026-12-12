@@ -126,69 +126,35 @@ impl Tool for GitCommit {
     fn spec(&self) -> ToolSpec {
         spec(
             "git_commit",
-            "Commit. With `all` true, also commits modified tracked files (-a); untracked files are never added. Runs the repository's commit hooks.",
+            "Commit. With `all` true, also commits modified tracked files (-a); untracked files are never added. Refuses to commit likely secrets (keys, tokens) or sensitive files such as .env. Runs the repository's commit hooks.",
             json!({"type":"object","properties":{"message":{"type":"string"},"all":{"type":"boolean"}},"required":["message"]}),
             Risk::Exec,
         )
     }
     async fn run(&self, ctx: &ToolContext, a: Value) -> Result<String> {
-        let msg = arg_str(&a, "message")?;
-        if msg.trim().is_empty() {
-            bail!("commit message must not be empty");
-        }
-        let mut args = vec!["commit", "--no-gpg-sign"];
-        if a.get("all").and_then(Value::as_bool) == Some(true) {
-            args.push("-a");
-        }
-        args.extend(["-m", msg]);
-        // Commit hooks may run, so this uses the same environment as other git calls but without the read-only config.
+        let msg = arg_str(&a, "message")?.to_string();
+        let all = a.get("all").and_then(Value::as_bool) == Some(true);
+        let root = ctx.root.clone();
+        // The secret scan and the commit run together, so what was scanned is what gets committed.
         let out = tokio::time::timeout(
             std::time::Duration::from_secs(120),
-            tokio::process::Command::new("git")
-                .args(&args)
-                .current_dir(&ctx.root)
-                .env("GIT_TERMINAL_PROMPT", "0")
-                .stdin(std::process::Stdio::null())
-                .kill_on_drop(true)
-                .output(),
+            tokio::task::spawn_blocking(move || crate::gitflow::commit(&root, all, &msg)),
         )
         .await
         .map_err(|_| anyhow::anyhow!("git commit timed out"))??;
-        let text = format!(
-            "{}{}",
-            String::from_utf8_lossy(&out.stdout),
-            String::from_utf8_lossy(&out.stderr)
-        );
-        if !out.status.success() {
-            bail!("git commit failed: {}", text.trim());
-        }
-        Ok(text)
+        Ok(out?)
     }
     fn preview(&self, ctx: &ToolContext, a: &Value) -> Option<String> {
         let msg = a.get("message")?.as_str()?;
         let all = a.get("all").and_then(Value::as_bool) == Some(true);
-        let stat = std::process::Command::new("git")
-            .args([
-                "-c",
-                "core.fsmonitor=false",
-                "diff",
-                "--stat",
-                if all { "HEAD" } else { "--cached" },
-            ])
-            .current_dir(&ctx.root)
-            .output()
-            .ok()
-            .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
-            .unwrap_or_default();
-        let stat = if stat.trim().is_empty() {
-            "(nothing to commit)".to_string()
-        } else {
-            stat
-        };
-        Some(format!(
-            "git commit{} -m {msg:?}\n{stat}",
-            if all { " -a" } else { "" }
-        ))
+        let head = format!("git commit{} -m {msg:?}", if all { " -a" } else { "" });
+        Some(match crate::gitflow::preview_commit(&ctx.root, all) {
+            Ok(p) => match p.blocked() {
+                Some(b) => format!("{head}\nWILL BE REFUSED: {b}"),
+                None => format!("{head}\n{}", p.stat),
+            },
+            Err(e) => format!("{head}\n{e}"),
+        })
     }
 }
 

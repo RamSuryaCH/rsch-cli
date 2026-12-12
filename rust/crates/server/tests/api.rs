@@ -427,3 +427,177 @@ async fn custom_tools_and_notes_show_up() {
     let ok = c.run_tool("hello", json!({}), Mode::Full).await.unwrap();
     assert_eq!(ok["output"].as_str().unwrap().trim(), "hi");
 }
+
+async fn start_with_checkpoints(
+    root: &std::path::Path,
+    data: &std::path::Path,
+) -> (Client, String) {
+    let p: Arc<dyn Provider> = Arc::new(Mock {
+        reply: "pong".into(),
+    });
+    let st = AppState::with_provider(root, Some("secret".into()), Some(p), None)
+        .await
+        .unwrap()
+        .with_checkpoints(Some(
+            rsch_core::checkpoint::CheckpointStore::at(data.join("cp"), root).unwrap(),
+        ));
+    let (addr, _h) = serve(st, "127.0.0.1:0".parse().unwrap()).await.unwrap();
+    let base = format!("http://{addr}");
+    (Client::new(base.clone(), "secret".into()), base)
+}
+
+#[tokio::test]
+async fn agent_edits_are_checkpointed_and_can_be_rewound_then_undone() {
+    let (root, data) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    std::fs::write(root.path().join("a.txt"), "original\n").unwrap();
+    let (c, base) = start_with_checkpoints(root.path(), data.path()).await;
+    let sid = c.create_session().await.unwrap();
+
+    // Turn 1 only reads: no checkpoint. Turn 2 edits and creates a file: one checkpoint.
+    c.stream_message(
+        &sid,
+        r#"tool:read_file {"path":"a.txt"}"#,
+        Mode::Full,
+        |_| true,
+    )
+    .await
+    .unwrap();
+    assert!(c.list_checkpoints(Some(&sid)).await.unwrap().is_empty());
+    c.stream_message(
+        &sid,
+        r#"tool:edit_file {"path":"a.txt","old":"original","new":"EDITED"}"#,
+        Mode::Full,
+        |_| true,
+    )
+    .await
+    .unwrap();
+    c.stream_message(
+        &sid,
+        r#"tool:write_file {"path":"b.txt","content":"made by agent\n"}"#,
+        Mode::Full,
+        |_| true,
+    )
+    .await
+    .unwrap();
+    let cps = c.list_checkpoints(Some(&sid)).await.unwrap();
+    assert_eq!(cps.len(), 2, "one per turn that changed files: {cps:?}");
+    assert!(
+        c.list_checkpoints(Some("11111111-1111-4111-8111-111111111111"))
+            .await
+            .unwrap()
+            .is_empty(),
+        "filtered by session"
+    );
+    let (second, first) = (
+        cps[0]["id"].as_str().unwrap().to_string(),
+        cps[1]["id"].as_str().unwrap().to_string(),
+    );
+    assert_eq!(cps[1]["files"][0], "a.txt");
+    assert_eq!(cps[1]["turn"], 2);
+
+    // The plan is a dry run with a diff.
+    let plan = c.checkpoint_plan(&first).await.unwrap();
+    assert_eq!(plan["items"][0]["action"], "restore");
+    assert!(
+        plan["diff"].as_str().unwrap().contains("-EDITED")
+            && plan["diff"].as_str().unwrap().contains("+original")
+    );
+    assert_eq!(
+        std::fs::read_to_string(root.path().join("a.txt")).unwrap(),
+        "EDITED\n"
+    );
+
+    // Restoring without approval is refused over REST, and nothing changes.
+    let http = reqwest::Client::new();
+    let r = http
+        .post(format!("{base}/v1/checkpoints/{first}/restore"))
+        .bearer_auth("secret")
+        .json(&json!({}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), 400);
+    assert_eq!(
+        std::fs::read_to_string(root.path().join("a.txt")).unwrap(),
+        "EDITED\n"
+    );
+
+    // Rewind turn 3's file creation, then turn 2's edit.
+    c.restore_checkpoint(&second, true).await.unwrap();
+    assert!(!root.path().join("b.txt").exists());
+    let rep = c.restore_checkpoint(&first, true).await.unwrap();
+    assert_eq!(
+        std::fs::read_to_string(root.path().join("a.txt")).unwrap(),
+        "original\n"
+    );
+
+    // Undo the rewind.
+    c.restore_checkpoint(rep["undo_id"].as_str().unwrap(), true)
+        .await
+        .unwrap();
+    assert_eq!(
+        std::fs::read_to_string(root.path().join("a.txt")).unwrap(),
+        "EDITED\n"
+    );
+    assert!(c
+        .restore_checkpoint("missing", true)
+        .await
+        .unwrap_err()
+        .to_string()
+        .contains("no checkpoint"));
+}
+
+#[tokio::test]
+async fn manual_checkpoints_over_rest_and_traversal_is_rejected() {
+    let (root, data) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    std::fs::write(root.path().join("a.txt"), "x\n").unwrap();
+    let (c, base) = start_with_checkpoints(root.path(), data.path()).await;
+    c.create_checkpoint("my-save", &["a.txt".to_string()], "before refactor")
+        .await
+        .unwrap();
+    assert!(
+        c.create_checkpoint("my-save", &["a.txt".to_string()], "")
+            .await
+            .is_err(),
+        "duplicate id"
+    );
+    assert!(c
+        .create_checkpoint("evil", &["../../etc/passwd".to_string()], "")
+        .await
+        .is_err());
+    assert!(c
+        .create_checkpoint("../evil", &["a.txt".to_string()], "")
+        .await
+        .is_err());
+    let all = c.list_checkpoints(None).await.unwrap();
+    assert_eq!(all.len(), 1);
+    assert_eq!(all[0]["note"], "before refactor");
+    let r = reqwest::Client::new()
+        .get(format!("{base}/v1/checkpoints/..%2F..%2Fx/plan"))
+        .bearer_auth("secret")
+        .send()
+        .await
+        .unwrap();
+    assert!(
+        r.status() == 404 || r.status() == 422 || r.status() == 400,
+        "{}",
+        r.status()
+    );
+}
+
+#[tokio::test]
+async fn without_a_data_folder_checkpoints_report_unavailable_and_edits_still_work() {
+    let root = tempfile::tempdir().unwrap();
+    let (c, _b, d) = start().await; // no checkpoint store configured
+    let _ = root;
+    let e = c.list_checkpoints(None).await.unwrap_err().to_string();
+    assert!(e.contains("unavailable"), "{e}");
+    c.run_tool(
+        "write_file",
+        json!({"path":"x.txt","content":"1"}),
+        Mode::WorkspaceWrite,
+    )
+    .await
+    .unwrap();
+    assert!(d.path().join("x.txt").exists());
+}

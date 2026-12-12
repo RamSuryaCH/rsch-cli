@@ -29,6 +29,11 @@ pub fn spec() -> Value {
                 "security": auth,
                 "requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": ["approve"], "properties": {"approve": {"type": "boolean"}}}}}},
                 "responses": {"200": {"description": "recorded"}, "404": {"description": "no pending approval with that id"}}}},
+            "/v1/checkpoints": {
+                "get": {"summary": "List checkpoints (automatic per-turn ones and manual ones), newest first. `?session=<id>` filters.", "security": auth, "responses": {"200": {"description": "{checkpoints:[…]}"}}},
+                "post": {"summary": "Create a manual checkpoint of files or folders", "security": auth, "requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": ["id", "paths"], "properties": {"id": {"type": "string"}, "paths": {"type": "array", "items": {"type": "string"}}, "note": {"type": "string"}}}}}}, "responses": {"201": {"description": "created"}, "422": {"description": "invalid id, path outside the workspace, link, or file too large"}}}},
+            "/v1/checkpoints/{id}/plan": {"get": {"summary": "Preview a restore: per-file action and a diff. Changes nothing.", "security": auth, "responses": {"200": {"description": "plan"}, "404": {"description": "no such checkpoint"}}}},
+            "/v1/checkpoints/{id}/restore": {"post": {"summary": "Restore a checkpoint. Needs {\"approve\":true}; saves an undo checkpoint first and rolls back on failure.", "security": auth, "requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"approve": {"type": "boolean"}}}}}}, "responses": {"200": {"description": "{restored, deleted, undo_id}"}, "400": {"description": "approval missing"}, "404": {"description": "no such checkpoint"}}}},
             "/v1/sessions/{id}/messages": {"post": {
                 "summary": "Send a user message and run the agent. Streams Server-Sent Events; add ?stream=false for one JSON response.",
                 "security": auth,

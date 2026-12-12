@@ -26,6 +26,8 @@ pub struct Entry {
 }
 
 pub struct Approval {
+    /// Set when this dialog is a checkpoint restore, not a tool call: the checkpoint id.
+    pub rewind: Option<String>,
     pub id: String,
     pub name: String,
     pub args: String,
@@ -35,6 +37,8 @@ pub struct Approval {
 pub struct App {
     /// Session ids from the last `/resume` listing, so `/resume 2` means the second one.
     pub listing: Vec<String>,
+    /// Checkpoint ids from the last `/rewind` listing.
+    pub rewind_listing: Vec<String>,
     pub approval: Option<Approval>,
     pub entries: Vec<Entry>,
     pub input: String,
@@ -74,6 +78,7 @@ const HELP: &str =
 /tools               list tools and plugins\n\
 /status              provider, sandbox, MCP servers and notes\n\
 /resume [n|id]       list saved sessions, or continue one\n\
+/rewind [n]          list file checkpoints, or restore one (shows a diff first)\n\
 /new                 start a fresh session\n\
 /clear               clear the screen\n\
 /exit                quit";
@@ -83,6 +88,7 @@ pub async fn run(client: Client, resume: Option<String>) -> Result<()> {
     let provider = info["provider"].as_str().unwrap_or("none").to_string();
     let mut app = App {
         listing: vec![],
+        rewind_listing: vec![],
         approval: None,
         entries: vec![],
         input: String::new(),
@@ -180,9 +186,28 @@ async fn event_loop(
                                     a.name
                                 ),
                             );
-                            let (c, sid) = (client.clone(), session.clone());
+                            let (c, sid, t2) = (client.clone(), session.clone(), tx.clone());
                             tokio::spawn(async move {
-                                let _ = c.answer_approval(&sid, &a.id, yes).await;
+                                match a.rewind {
+                                    Some(cid) if yes => {
+                                        let msg = match c.restore_checkpoint(&cid, true).await {
+                                            Ok(r) => format!(
+                                                "Rewound: {} restored, {} removed. To undo this, run: /rewind then pick the newest 'undo-' entry ({}).",
+                                                r["restored"].as_array().map_or(0, |v| v.len()),
+                                                r["deleted"].as_array().map_or(0, |v| v.len()),
+                                                r["undo_id"].as_str().unwrap_or("none"),
+                                            ),
+                                            Err(e) => format!("Rewind failed: {e:#}"),
+                                        };
+                                        let _ = t2.send(AppEvent::Agent(AgentEvent::Notice {
+                                            message: msg,
+                                        }));
+                                    }
+                                    Some(_) => {}
+                                    None => {
+                                        let _ = c.answer_approval(&sid, &a.id, yes).await;
+                                    }
+                                }
                             });
                         }
                     }
@@ -346,6 +371,7 @@ fn apply_agent_event(app: &mut App, ev: AgentEvent) {
             preview,
         } => {
             app.approval = Some(Approval {
+                rewind: None,
                 id,
                 name,
                 args: args.to_string(),
@@ -497,6 +523,56 @@ async fn slash(
                             Err(e) => app.push(Kind::Error, format!("cannot resume: {e:#}")),
                         }
                     }
+                }
+            }
+        },
+        "rewind" | "undo" => match parts.next() {
+            None => match client.list_checkpoints(None).await {
+                Ok(list) if list.is_empty() => app.push(Kind::Notice, "No checkpoints yet. One is saved automatically before the agent edits or writes a file."),
+                Ok(list) => {
+                    app.rewind_listing = list.iter().filter_map(|c| c["id"].as_str().map(String::from)).collect();
+                    let now = rsch_core::store::now();
+                    let lines: Vec<String> = list
+                        .iter()
+                        .take(15)
+                        .enumerate()
+                        .map(|(i, c)| {
+                            let files: Vec<&str> = c["files"].as_array().into_iter().flatten().filter_map(|f| f.as_str()).take(3).collect();
+                            let label = match c["turn"].as_u64() {
+                                Some(t) => format!("turn {t}"),
+                                None => c["id"].as_str().unwrap_or("").chars().take(24).collect(),
+                            };
+                            format!("{:>2}  {:<9} {:<26} {}", i + 1, ago(now.saturating_sub(c["created"].as_u64().unwrap_or(0))), label, files.join(", "))
+                        })
+                        .collect();
+                    app.push(Kind::Notice, format!("{}\n/rewind <number> shows what would change", lines.join("\n")));
+                }
+                Err(e) => app.push(Kind::Error, format!("{e:#}")),
+            },
+            Some(arg) => {
+                let id = match arg.parse::<usize>() {
+                    Ok(n) if n >= 1 => app.rewind_listing.get(n - 1).cloned(),
+                    _ => Some(arg.to_string()),
+                };
+                match id {
+                    None => app.push(Kind::Error, "run /rewind first to list checkpoints, then /rewind <number>"),
+                    Some(id) => match client.checkpoint_plan(&id).await {
+                        Ok(plan) => {
+                            let changes = plan["items"].as_array().into_iter().flatten().filter(|i| i["action"] != "unchanged").count();
+                            if changes == 0 {
+                                app.push(Kind::Notice, "Nothing to restore: the files already match this checkpoint.");
+                            } else {
+                                let mut preview = format!("{changes} file(s) will change. A copy of the current state is saved first, so this can be undone.\n");
+                                if let Some(u) = plan["uncommitted"].as_array().filter(|u| !u.is_empty()) {
+                                    preview.push_str(&format!("Uncommitted Git changes that would be overwritten: {}\n", u.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(", ")));
+                                }
+                                preview.push('\n');
+                                preview.push_str(plan["diff"].as_str().unwrap_or(""));
+                                app.approval = Some(Approval { rewind: Some(id.clone()), id, name: "rewind".into(), args: String::new(), preview: Some(preview) });
+                            }
+                        }
+                        Err(e) => app.push(Kind::Error, format!("{e:#}")),
+                    },
                 }
             }
         },

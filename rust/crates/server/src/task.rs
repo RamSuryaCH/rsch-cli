@@ -6,6 +6,7 @@ use async_trait::async_trait;
 use rsch_core::tool::arg_str;
 use rsch_core::{
     run_turn, AgentEvent, Message, Mode, Provider, Risk, Tool, ToolContext, ToolRegistry, ToolSpec,
+    TurnEnv,
 };
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -58,11 +59,14 @@ impl Tool for TaskTool {
         let res = tokio::time::timeout(
             TIMEOUT,
             run_turn(
-                self.provider.as_ref(),
-                &self.tools,
-                ctx,
-                Mode::ReadOnly,
-                None,
+                &TurnEnv {
+                    provider: self.provider.as_ref(),
+                    tools: &self.tools,
+                    ctx,
+                    mode: Mode::ReadOnly,
+                    approver: None,
+                    recorder: None,
+                },
                 &mut history,
                 &tx,
             ),

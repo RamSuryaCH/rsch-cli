@@ -173,6 +173,13 @@ impl Tool for WriteFile {
         tokio::fs::write(&p, content).await?;
         Ok(format!("wrote {} bytes to {}", content.len(), ctx.rel(&p)))
     }
+    fn touches(&self, ctx: &ToolContext, args: &Value) -> Vec<std::path::PathBuf> {
+        args.get("path")
+            .and_then(Value::as_str)
+            .and_then(|p| ctx.resolve(p).ok())
+            .into_iter()
+            .collect()
+    }
     fn preview(&self, ctx: &ToolContext, args: &Value) -> Option<String> {
         let path = args.get("path")?.as_str()?;
         let new = args.get("content")?.as_str()?;
@@ -216,6 +223,13 @@ impl Tool for EditFile {
             }
             n => bail!("'old' matches {n} places; add surrounding context to make it unique"),
         }
+    }
+    fn touches(&self, ctx: &ToolContext, args: &Value) -> Vec<std::path::PathBuf> {
+        args.get("path")
+            .and_then(Value::as_str)
+            .and_then(|p| ctx.resolve(p).ok())
+            .into_iter()
+            .collect()
     }
     fn preview(&self, ctx: &ToolContext, args: &Value) -> Option<String> {
         let (path, old, new) = (

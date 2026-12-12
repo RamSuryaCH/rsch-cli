@@ -5,7 +5,8 @@ also exposed as a local REST API, and the UI and CLI are clients of that API.
 
 **Status: early.** It covers the agent loop, six coding tools, built-in plugins (code graph, reverse
 engineering, git, web, developer utilities), your own tools, MCP servers, skills, a read-only sub-agent,
-approvals with diff previews, saved sessions, a Linux command sandbox, the REST API and the TUI. It does not yet replace the Go version (`../cmd`, `../internal`); see
+approvals with diff previews, file checkpoints and rewind, safe commit and pull request helpers, saved
+sessions, a Linux command sandbox, the REST API and the TUI. It does not yet replace the Go version (`../cmd`, `../internal`); see
 [What is not ported yet](#what-is-not-ported-yet).
 
 ## Build and run
@@ -49,6 +50,7 @@ RSCH picks the first available provider, in this order:
 | `/tools` | List tools and plugins |
 | `/status` | Provider, command sandbox, MCP servers, sessions folder and notes |
 | `/resume`, `/resume <n>` | List saved sessions, or continue one |
+| `/rewind`, `/rewind <n>` | List file checkpoints, or restore one. It shows a diff and asks first |
 | `/new`, `/clear` | Start a new session, or clear the screen |
 
 `rsch -c` reopens the most recent session for the current folder.
@@ -104,6 +106,56 @@ transcript can contain anything a tool printed. Continue one with `rsch -c`, `/r
 `rsch sessions delete <id>` removes one. Session ids are checked to be UUIDs before they touch the disk. The
 system prompt is rebuilt on resume, so it picks up changes to `AGENTS.md` and skills.
 
+## Checkpoints and rewind
+
+Before the agent edits or writes a file, RSCH saves the file's previous state. One checkpoint is kept per
+user turn, holding each file as it was before the first change in that turn (a file that did not exist is
+recorded as "did not exist", so rewinding removes it). If the copy cannot be saved, for example because the
+file is over 20 MB, the write is **refused** rather than made without a way back. The newest 100 automatic
+checkpoints are kept.
+
+In the UI, `/rewind` lists checkpoints and `/rewind <n>` shows a diff of what would change, then asks.
+From the shell:
+
+```sh
+rsch checkpoint create before-refactor src/ Cargo.toml --note "pre refactor"
+rsch checkpoint list
+rsch checkpoint plan before-refactor          # what a restore would do; changes nothing
+rsch checkpoint restore before-refactor       # prints the plan and stops
+rsch checkpoint restore before-refactor --approve
+```
+
+A restore needs explicit approval (`--approve`, `y` in the UI, or `{"approve":true}` over REST). Before it
+changes anything it checks every saved copy against its SHA-256, saves the current files as an
+`undo-...` checkpoint, and rolls back if a write fails part-way. Restoring that `undo-...` checkpoint
+undoes the restore. Files in a checkpoint are always inside the workspace. Links that leave it are refused,
+and a link inside it is followed to the real file. Copies live in `$RSCH_HOME/checkpoints/<workspace>/` with
+private permissions.
+
+**What is not covered:** only files changed by `write_file`, `edit_file` or named in `checkpoint create`.
+Changes made by `bash`, `git`, MCP servers and custom tools are not recorded. A checkpoint is not a
+replacement for Git history.
+
+## Commit and pull request helpers
+
+```sh
+rsch git smart-commit                  # preview the staged changes: files, secret scan, message
+rsch git smart-commit --commit         # create the commit if the checks pass
+rsch git smart-commit --ai --commit    # let the model write the message from the diff
+rsch git smart-commit --all            # include modified tracked files, like `git commit -a`
+rsch git pr                            # preview: branch, commits, diffstat, title and description
+rsch git pr --create                   # open it with the GitHub CLI (`gh`)
+```
+
+Both commands only preview unless you pass `--commit` or `--create`. Before a commit, the staged changes are
+checked. The commit is refused if a file looks sensitive (`.env*`, `*.pem`, `*.key`, paths containing
+`secret` or `credential`, SSH keys) or if an added line looks like a secret (AWS keys, private key blocks,
+GitHub, Slack, OpenAI and Anthropic tokens, Google API keys, quoted `password = "..."` style values). Findings
+show only the first characters of the value. This is pattern matching, so it can miss a secret and can flag
+a harmless one. The agent's `git_commit` tool applies the same checks. `--create` never pushes: if the
+branch is not on `origin` it tells you the `git push` command to run. With `--ai`, the diff is sent to
+your model provider, and the model's text is treated as data: you still see it before anything is committed.
+
 ## Project instructions
 
 If the workspace root has an `AGENTS.md` (or `AGENTS.override.md`, or `CLAUDE.md` as a fallback), the first
@@ -136,7 +188,7 @@ automatically. The model can run them only through `bash`, which needs your appr
 | `loc` | devtools | Counts lines by file extension |
 | `project_info` | devtools | Detects the project type and suggests build and test commands |
 | `git_status`, `git_diff`, `git_log` | git | Read the repository state. `git_diff` takes `staged` and `path` |
-| `git_commit` | git | Commit staged changes, or tracked changes with `all`. Needs approval, shows the diffstat first, and the message is never run through a shell |
+| `git_commit` | git | Commit staged changes, or tracked changes with `all`. Needs approval, shows the diffstat first, refuses likely secrets and sensitive files, and the message is never run through a shell |
 | `web_fetch` | web | Fetch a page or API response as text (GET, max 2 MB, HTML converted). Needs approval in every mode except `full` |
 | `task` | subagent | Runs a separate read-only agent with a fresh context and returns only its answer, so broad searches do not fill your conversation. It cannot write, run commands, or start more sub-agents |
 | `skill` | skills | Loads a skill (see Skills) |
@@ -225,6 +277,10 @@ document, which is also served at `/v1/openapi.json`.
 | `GET /v1/sessions/{id}` | Session transcript. Loads it from disk if needed |
 | `DELETE /v1/sessions/{id}` | Delete a session from memory and disk |
 | `POST /v1/sessions/{id}/messages` | Run the agent: `{"content":"…","mode":"…"}`. Streams SSE events (`text`, `tool_call`, `tool_result`, `approval`, `usage`, `notice`, `done`, `error`); add `?stream=false` for one JSON response (calls that need approval are declined) |
+| `GET /v1/checkpoints` | List checkpoints, newest first. `?session=<id>` filters |
+| `POST /v1/checkpoints` | Create a manual checkpoint: `{"id":"…","paths":[…]}` |
+| `GET /v1/checkpoints/{id}/plan` | Preview a restore. Changes nothing |
+| `POST /v1/checkpoints/{id}/restore` | Restore. Needs `{"approve":true}` in the body |
 | `POST /v1/sessions/{id}/approvals/{approval_id}` | Answer an `approval` event: `{"approve":true}` |
 
 ```sh
@@ -256,8 +312,8 @@ at 40 steps.
 
 | Crate | Contents |
 | --- | --- |
-| `crates/core` | Message types, providers (OpenAI-compatible, Anthropic, mock), tool registry, permission modes and approvals, path confinement, built-in tools, diffs, skills, `AGENTS.md` loading, context shortening, command sandbox, session store, loop guard, agent loop |
-| `crates/plugins` | `graph`, `rea`, `todos`, `loc`, `project_info`, git tools, `web_fetch`, custom tools, MCP client |
+| `crates/core` | Message types, providers (OpenAI-compatible, Anthropic, mock), tool registry, permission modes and approvals, path confinement, built-in tools, diffs, skills, `AGENTS.md` loading, context shortening, command sandbox, session store, checkpoints, loop guard, agent loop |
+| `crates/plugins` | `graph`, `rea`, `todos`, `loc`, `project_info`, git tools, `web_fetch`, custom tools, MCP client, commit secret scan and pull request helper |
 | `crates/server` | axum REST and SSE server, bearer auth, saved sessions, sub-agent tool, OpenAPI document, typed client |
 | `crates/tui` | ratatui interface (REST client only) |
 | `crates/cli` | The `rsch` binary |
@@ -269,25 +325,30 @@ The Go version also has the following. None of it exists in this Rust tree yet:
 - **Providers:** native Bedrock, Vertex AI, Azure OpenAI and Copilot, and Sign in with ChatGPT. Anthropic is
   tested only against the documented request and response format, not a live account. Gemini, Groq, xAI
   and DeepSeek use their OpenAI-compatible endpoints and are not tested against live accounts either.
-- **Execution:** a sandbox on macOS (Seatbelt) or Windows, and checkpoints and restore. The Linux sandbox is
+- **Execution:** a sandbox on macOS (Seatbelt) or Windows. The Linux sandbox is
   tested here only through its argument builder, because this build machine does not allow `bwrap` to
   create namespaces. Run `rsch doctor` on your machine to see whether it is active.
 - **Context:** summarising long histories (old tool output is only shortened) and SQLite storage.
 - **Integration:** LSP, hooks, steering, memory, and MCP resources, prompts and HTTP transport.
-- **Commands:** the `git smart-commit` and `pr` commands, and the inspection commands (`analyze`, `security`,
-  `dependencies` and the rest).
+- **Commands:** the inspection commands (`analyze`, `security`, `dependencies` and the rest) and the
+  Go `git` helpers other than `smart-commit` and `pr` (`review`, `explain`, `worktree`). `checkpoint` is ported, but the Go
+  checkpoint's session, goal, task and agent metadata and `fork` experiments are not.
 
 ## Tests
 
-`cargo test` runs 74 tests, and `cargo clippy --all-targets -- -D warnings` is clean. They cover path
+`cargo test` runs 93 tests, and `cargo clippy --all-targets -- -D warnings` is clean. They cover path
 confinement and symlink escape, the permission table, approvals (approved, declined and fail-closed), diff
 previews, loop-guard patterns, context shortening, skill validation, Anthropic message conversion, the
-sandbox argument builder, session storage (round trip, private file modes, id validation), the agent loop
-through the mock provider, the code graph, reverse-engineering helpers, git tools, the web fetcher (address
+sandbox argument builder, session storage (round trip, private file modes, id validation), checkpoints
+(restore, undo of a restore, file modes, corrupt or missing copies, tampered manifests, bad ids, links,
+pruning, oversize files, and refusing a write when its checkpoint cannot be saved), the agent loop through
+the mock provider, the code graph, reverse-engineering helpers, git tools, the commit secret scan, commit
+and pull request previews (including a fake `gh` that records its arguments), the web fetcher (address
 blocking, redirects, credentials in URLs), custom tools (trust rules, name clashes, stdin and exit codes),
 an MCP handshake and tool call against a scripted server, and the REST API (auth, SSE, approvals,
-persistence and resume in a fresh server, traversal ids, the sub-agent).
+persistence and resume in a fresh server, traversal ids, the sub-agent, and an agent edit followed by a
+rewind and an undo of the rewind).
 
-Not covered by automated tests: the UI (checked by hand in a pseudo-terminal), the live sandbox, and any
-real model or hosted provider. Some tests set process environment variables such as `HOME`, so a failure
-that appears only in a full parallel run is worth reporting.
+Not covered by automated tests: the UI (checked by hand in a pseudo-terminal), the live sandbox, `gh pr
+create` against GitHub, and any real model or hosted provider. Some tests set process environment variables
+such as `HOME` and `PATH`, so a failure that appears only in a full parallel run is worth reporting.
